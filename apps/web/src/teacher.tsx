@@ -39,8 +39,18 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/**
+ * Outside a teacher session (the student portal shares some components, such as the progress
+ * chart) this falls back to the standard rubric and dictionary names. A student has no
+ * teacher config, and must never need one for a page to render.
+ */
 export function useTeacher(): Teacher {
   const v = useContext(Ctx);
-  if (!v) throw new Error('useTeacher outside TeacherProvider');
-  return v;
+  const { t, guides } = useLang();
+  return (
+    v ?? {
+      guides,
+      kindLabel: (kind) => (KNOWN.has(kind) ? t(`kind.${kind}` as TKey) : kind),
+    }
+  );
 }
