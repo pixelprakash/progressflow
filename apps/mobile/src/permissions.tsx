@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from './lang';
 import { theme } from './theme';
-import { Btn, Icon } from './components/ui';
+import { ActionBar, Btn, Card, IconDisc } from './components/ui';
+import { Text } from './components/Type';
+import { BrandMark } from './components/BrandMark';
+import { useDisplayFont } from './fonts';
 
 /**
  * Camera and microphone access. The first time the app opens on a phone we
@@ -48,6 +51,7 @@ export function PermissionsGate({ children }: { children: React.ReactNode }) {
 function PermissionsIntro({ onDone }: { onDone: () => void }) {
   const { t } = useLang();
   const insets = useSafeAreaInsets();
+  const display = useDisplayFont();
   const [busy, setBusy] = useState(false);
 
   async function allow() {
@@ -76,24 +80,27 @@ function PermissionsIntro({ onDone }: { onDone: () => void }) {
   return (
     <View style={[s.root, { paddingTop: insets.top + theme.space.lg }]}>
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>{t('m.perm.title')}</Text>
+        <BrandMark size={28} />
+        <Text style={[s.title, display]} accessibilityRole="header">
+          {t('m.perm.title')}
+        </Text>
         <Text style={s.lead}>{t('m.perm.lead')}</Text>
-        {rows.map((r) => (
-          <View key={r.icon} style={s.row}>
-            <View style={s.iconWrap}>
-              <Icon name={r.icon} size={28} color={theme.color.primary} />
+        <Card flush>
+          {rows.map((r, i) => (
+            <View key={r.icon} style={[s.row, i > 0 && s.divider]}>
+              <IconDisc name={r.icon} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={s.rowTitle}>{r.title}</Text>
+                <Text style={s.rowBody}>{r.body}</Text>
+              </View>
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={s.rowTitle}>{r.title}</Text>
-              <Text style={s.rowBody}>{r.body}</Text>
-            </View>
-          </View>
-        ))}
+          ))}
+        </Card>
       </ScrollView>
-      <View style={[s.bottom, { paddingBottom: theme.space.md + insets.bottom }]}>
+      <ActionBar>
         <Btn label={t('m.perm.allow')} icon="check" onPress={() => void allow()} disabled={busy} />
         <Btn label={t('m.perm.later')} kind="ghost" onPress={() => void skip()} disabled={busy} />
-      </View>
+      </ActionBar>
     </View>
   );
 }
@@ -120,20 +127,12 @@ export function useCameraAccess() {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { padding: theme.space.lg, gap: theme.space.lg },
-  title: { fontSize: theme.font.display, fontWeight: '800', color: theme.color.text },
-  lead: { fontSize: theme.font.body, color: theme.color.textMuted, lineHeight: 24 },
-  row: { flexDirection: 'row', gap: theme.space.md, alignItems: 'flex-start' },
-  iconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: theme.color.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowTitle: { fontSize: 17, fontWeight: '700', color: theme.color.text },
-  rowBody: { fontSize: 15, color: theme.color.textMuted, lineHeight: 22 },
-  bottom: { padding: theme.space.md, gap: theme.space.sm },
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  content: { padding: theme.gutter, gap: theme.space.md },
+  title: { fontSize: theme.font.hero, lineHeight: 44 },
+  lead: { fontSize: theme.font.body, color: theme.color.textSoft, lineHeight: 25 },
+  row: { flexDirection: 'row', gap: theme.space.md, padding: theme.space.md },
+  divider: { borderTopWidth: 1, borderTopColor: theme.color.border },
+  rowTitle: { fontSize: theme.font.body, fontWeight: '700' },
+  rowBody: { fontSize: theme.font.support, color: theme.color.textMuted, lineHeight: 22 },
 });

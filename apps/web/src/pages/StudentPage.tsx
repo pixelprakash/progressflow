@@ -4,13 +4,13 @@ import type { StudentDetail } from '@progressflow/shared';
 import { fmt, useApi } from '../data';
 import { useTeacher } from '../teacher';
 import { useLang } from '../i18n';
-import { Loading, Stat, SubmissionCard } from '../components/bits';
-import { GrowthChart } from '../components/GrowthChart';
+import { Facts, Loading, SubmissionCard } from '../components/bits';
+import { Growth } from '../components/Growth';
 
 export function StudentPage() {
   const { id } = useParams();
   const { t } = useLang();
-  const { kindLabel } = useTeacher();
+  const { guides, kindLabel } = useTeacher();
   const { data, error, loading } = useApi<StudentDetail>(`/v1/students/${id}`);
   const [kind, setKind] = useState<string>('all');
   if (!data) return <Loading error={error} loading={loading} />;
@@ -36,32 +36,38 @@ export function StudentPage() {
         {t('common.class', { label: data.student.classLabel })}
       </p>
 
-      <section className="stats">
-        <Stat label={t('ov.submissions')} value={data.submissions.length} />
-        <Stat label={t('stu.first')} value={fmt(first)} />
-        <Stat label={t('stu.latest')} value={fmt(last)} />
-        <Stat
-          label={t('stu.change')}
-          value={
-            first !== null && last !== null && points.length > 1
-              ? `${last - first >= 0 ? '+' : ''}${(last - first).toFixed(1)}`
-              : '—'
-          }
-        />
-      </section>
+      <Facts
+        items={[
+          { label: t('ov.submissions'), value: data.submissions.length },
+          { label: t('stu.first'), value: fmt(first) },
+          { label: t('stu.latest'), value: fmt(last) },
+          {
+            label: t('stu.change'),
+            value:
+              first !== null && last !== null && points.length > 1
+                ? `${last - first >= 0 ? '+' : ''}${(last - first).toFixed(1)}`
+                : '—',
+          },
+        ]}
+      />
 
       <div className="chips" role="group">
-        {['all', 'sketch', 'regular', 'progress', 'portfolio'].map((k) => (
-          <button key={k} className={`chip ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
+        {['all', ...new Set(data.submissions.map((s) => s.kind))].map((k) => (
+          <button
+            key={k}
+            className={`chip ${kind === k ? 'on' : ''}`}
+            aria-pressed={kind === k}
+            onClick={() => setKind(k)}
+          >
             {k === 'all' ? t('common.all') : kindLabel(k)}
           </button>
         ))}
       </div>
 
-      <section className="card">
+      <section className="panel">
         <h2>{t('stu.history')}</h2>
         {points.length ? (
-          <GrowthChart points={points} label={t('stu.history')} />
+          <Growth points={points} guides={guides} numbers />
         ) : (
           <p className="muted">{t('common.notScored')}</p>
         )}

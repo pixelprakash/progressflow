@@ -5,6 +5,7 @@ import { LANGUAGE_NAMES } from '@progressflow/shared';
 import type { Language, TKey } from '@progressflow/shared';
 import { useAuth } from '../auth';
 import { LanguageSwitch, useLang } from '../i18n';
+import { BrandMark } from '../components/Level';
 
 const MOBILE_RE = /^[6-9]\d{9}$/;
 
@@ -53,22 +54,21 @@ export function Login() {
     <main className="auth">
       <form className="auth-card" onSubmit={(e) => void submit(e)} noValidate>
         <div className="row between">
-          <span />
+          <span className="brand-row">
+            <BrandMark />
+            <strong>ProgressFlow</strong>
+          </span>
           <LanguageSwitch />
         </div>
-        <div className="brand">
-          <span className="logo" aria-hidden>
-            ↗
-          </span>
-          <h1>ProgressFlow</h1>
+        <div>
+          <h1>{mode === 'login' ? t('login.tab.signIn') : t('login.tab.create')}</h1>
           <p className="muted">{t('login.tagline')}</p>
         </div>
 
-        <div className="tabs" role="tablist">
+        <div className="segmented" role="group" aria-label={t('login.tab.signIn')}>
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
+            aria-pressed={mode === 'login'}
             onClick={() => {
               setMode('login');
               setError('');
@@ -78,8 +78,7 @@ export function Login() {
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === 'register'}
+            aria-pressed={mode === 'register'}
             onClick={() => {
               setMode('register');
               setError('');
@@ -107,7 +106,7 @@ export function Login() {
         )}
         <label>
           {t('login.mobile')}
-          <span className="phone">
+          <span className="phone-field">
             <span className="prefix">+91</span>
             <input
               value={mobile}
@@ -163,8 +162,8 @@ export function Login() {
               ? t('login.tab.signIn')
               : t('login.tab.create')}
         </button>
-        <p className="muted small">{mode === 'login' ? t('login.helpIn') : t('login.helpReg')}</p>
-        <p className="small">
+        <p className="muted support">{mode === 'login' ? t('login.helpIn') : t('login.helpReg')}</p>
+        <p className="support">
           <Link to="/student">{t('login.studentLink')}</Link>
         </p>
       </form>

@@ -1,42 +1,61 @@
 import { Link } from 'react-router-dom';
-import { kindText, fmt } from '../data';
+import { kindText } from '../data';
 import { useLang } from '../i18n';
-import { GrowthChart } from '../components/GrowthChart';
+import { Growth } from '../components/Growth';
+import { LevelMark, levelName } from '../components/Level';
 import { useStudent } from './session';
 
+/**
+ * One next step first, everything else quieter, then the student's own growth in words.
+ * No averages or ranks: growth is shown as a path, not a grade.
+ */
 export function StudentHome() {
   const { portal } = useStudent();
-  const { t, fmtDate } = useLang();
+  const { t, lang, guides, fmtDate } = useLang();
   if (!portal) return null;
   const { student, pieces } = portal;
-  const needSelf = pieces.filter((p) => !p.self && p.pages.length > 0);
+  const todo = [
+    ...pieces
+      .filter((p) => !p.self && p.pages.length > 0)
+      .map((p) => ({
+        to: `/student/review/${p.id}`,
+        label: `${t('sp.todoSelf')}: ${kindText(t, p.kind)}, ${fmtDate(p.createdAt)}`,
+      })),
+    ...(portal.peerAvailable > 0
+      ? [{ to: '/student/peer', label: `${t('sp.todoPeer')} (${portal.peerAvailable})` }]
+      : []),
+  ];
+  const [next, ...later] = todo;
 
   return (
     <>
-      <h1>{t('sp.hello', { name: student.name })}</h1>
-      <p className="muted">
-        {t('sp.classLine', { label: student.classLabel, roll: student.rollNo })}
-      </p>
+      <div className="hero">
+        <span className="eyebrow">
+          {t('sp.classLine', { label: student.classLabel, roll: student.rollNo })}
+        </span>
+        <h1>{t('sp.hello', { name: student.name })}</h1>
+      </div>
 
-      <section aria-labelledby="todo" className="card">
-        <h2 id="todo">{t('sp.todo')}</h2>
-        {needSelf.length === 0 && portal.peerAvailable === 0 && <p>{t('sp.allDone')}</p>}
-        <ul className="todo">
-          {needSelf.map((p) => (
-            <li key={p.id}>
-              <Link className="btn-link" to={`/student/review/${p.id}`}>
-                {t('sp.todoSelf')} · {kindText(t, p.kind)}, {fmtDate(p.createdAt)}
-              </Link>
-            </li>
-          ))}
-          {portal.peerAvailable > 0 && (
-            <li>
-              <Link className="btn-link" to="/student/peer">
-                {t('sp.todoPeer')} ({portal.peerAvailable})
-              </Link>
-            </li>
-          )}
-        </ul>
+      <section aria-labelledby="todo" className="panel">
+        <h2 id="todo">{next ? t('ds.nextStep') : t('sp.todo')}</h2>
+        {!next && <p>{t('sp.allDone')}</p>}
+        {next && (
+          <Link className="button primary block" to={next.to}>
+            {next.label}
+          </Link>
+        )}
+        {later.length > 0 && (
+          <>
+            <h3>{t('ds.moreToDo')}</h3>
+            <ul className="rows">
+              {later.map((x) => (
+                <li key={x.to}>
+                  <Link to={x.to}>{x.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       <h2>{t('sp.myWork')}</h2>
@@ -45,37 +64,36 @@ export function StudentHome() {
       ) : (
         <section className="grid">
           {pieces.map((p) => (
-            <Link key={p.id} to={`/student/work/${p.id}`} className="card sub-card">
+            <Link key={p.id} to={`/student/work/${p.id}`} className="panel piece">
               <div className="thumb">
                 {p.pages[0] ? (
                   <img src={`/v1/media/page/${p.pages[0].id}`} alt="" loading="lazy" />
                 ) : (
-                  <span className="muted small">{t('common.noPhoto')}</span>
+                  <span className="muted support">{t('common.noPhoto')}</span>
                 )}
               </div>
-              <div className="sub-meta">
+              <div className="piece-meta">
                 <strong>{kindText(t, p.kind)}</strong>
-                <span className="muted small">{fmtDate(p.createdAt)}</span>
-                <span className="row gap">
-                  {p.average !== null ? (
-                    <span className="pill">
-                      {fmt(p.average)} {t('common.avg')}
-                    </span>
-                  ) : (
-                    <span className="pill warn">{t('common.notScored')}</span>
-                  )}
-                  {p.self && <span className="pill">✓ {t('rv.review')}</span>}
-                </span>
+                <span className="muted support">{fmtDate(p.createdAt)}</span>
+                {p.average !== null ? (
+                  <span className="level-line">
+                    <LevelMark value={p.average} />
+                    {levelName(lang, p.average)}
+                  </span>
+                ) : (
+                  <span className="muted support">{t('common.notScored')}</span>
+                )}
+                {p.self && <span className="badge ok">✓ {t('rv.review')}</span>}
               </div>
             </Link>
           ))}
         </section>
       )}
 
-      <section className="card" style={{ marginTop: '1.5rem' }} aria-labelledby="prog">
+      <section className="panel stacked" aria-labelledby="prog">
         <h2 id="prog">{t('sp.myProgress')}</h2>
         {portal.history.length > 0 ? (
-          <GrowthChart points={portal.history} label={t('sp.myProgress')} />
+          <Growth points={portal.history} guides={guides} />
         ) : (
           <p className="muted">{t('sp.progressNone')}</p>
         )}

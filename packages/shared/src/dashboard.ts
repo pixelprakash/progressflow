@@ -50,6 +50,8 @@ export interface Overview {
   average: number | null;
   classes: ClassSummary[];
   recent: SubmissionSummary[];
+  /** The pieces with a classmate review waiting, so each can be opened. Absent on older servers. */
+  reviewQueue?: { submissionId: string; studentName: string; classLabel: string }[];
 }
 
 export interface TimePoint {

@@ -1,14 +1,23 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
 import { useLang } from './i18n';
-import { Layout } from './Layout';
-import { ClassPage } from './pages/ClassPage';
-import { Login } from './pages/Login';
-import { Overview } from './pages/Overview';
-import { StudentPage } from './pages/StudentPage';
-import { SubmissionPage } from './pages/SubmissionPage';
-import { StudentApp } from './student/StudentApp';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Each area loads only when it is visited, so a student's phone never downloads the dashboard.
+const Layout = lazy(() => import('./Layout').then((m) => ({ default: m.Layout })));
+const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
+const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })));
+const ClassPage = lazy(() => import('./pages/ClassPage').then((m) => ({ default: m.ClassPage })));
+const StudentPage = lazy(() =>
+  import('./pages/StudentPage').then((m) => ({ default: m.StudentPage })),
+);
+const SubmissionPage = lazy(() =>
+  import('./pages/SubmissionPage').then((m) => ({ default: m.SubmissionPage })),
+);
+const StudentApp = lazy(() =>
+  import('./student/StudentApp').then((m) => ({ default: m.StudentApp })),
+);
 
 export function App() {
   const { user, loading } = useAuth();
@@ -22,29 +31,39 @@ export function App() {
     // eslint-disable-next-line
   }, [user]);
 
+  const wait = (
+    <p className="muted pad" role="status">
+      {t('common.loading')}
+    </p>
+  );
+
   return (
-    <Routes>
-      <Route path="/student/*" element={<StudentApp />} />
-      <Route
-        path="*"
-        element={
-          loading ? (
-            <p className="muted pad">{t('common.loading')}</p>
-          ) : !user ? (
-            <Login />
-          ) : (
-            <Routes>
-              <Route element={<Layout />}>
-                <Route index element={<Overview />} />
-                <Route path="classes/:id" element={<ClassPage />} />
-                <Route path="students/:id" element={<StudentPage />} />
-                <Route path="submissions/:id" element={<SubmissionPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          )
-        }
-      />
-    </Routes>
+    <ErrorBoundary>
+      <Suspense fallback={wait}>
+        <Routes>
+          <Route path="/student/*" element={<StudentApp />} />
+          <Route
+            path="*"
+            element={
+              loading ? (
+                wait
+              ) : !user ? (
+                <Login />
+              ) : (
+                <Routes>
+                  <Route element={<Layout />}>
+                    <Route index element={<Overview />} />
+                    <Route path="classes/:id" element={<ClassPage />} />
+                    <Route path="students/:id" element={<StudentPage />} />
+                    <Route path="submissions/:id" element={<SubmissionPage />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Route>
+                </Routes>
+              )
+            }
+          />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

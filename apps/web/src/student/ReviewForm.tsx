@@ -66,10 +66,10 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
 
   if (done) {
     return (
-      <section className="card center">
+      <section className="panel center">
         <h1>✓</h1>
         <p className="lead">{kind === 'peer' ? t('rv.sentPeer') : t('rv.sent')}</p>
-        <Link className="btn-link" to={back}>
+        <Link className="button primary" to={back}>
           {t('sp.backHome')}
         </Link>
       </section>
@@ -101,9 +101,9 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
         <>
           <p>{t('rv.rateIntro')}</p>
           {guides.map((g) => (
-            <fieldset key={g.key} className="card rate" style={{ borderLeftColor: g.color }}>
+            <fieldset key={g.key} className="panel rate">
               <legend>
-                <strong>{g.name}</strong> <span className="muted small">{g.tagline}</span>
+                <strong>{g.name}</strong> <span className="muted support">{g.tagline}</span>
               </legend>
               <div className="levels" role="radiogroup">
                 {LEVELS.map((l) => (
@@ -122,6 +122,11 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
                   </label>
                 ))}
               </div>
+              {scores[g.key] && (
+                <p className="chosen" aria-live="polite">
+                  {g.levels[scores[g.key]!]}
+                </p>
+              )}
               <button
                 type="button"
                 className="linkish"
@@ -150,7 +155,7 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
               )}
             </fieldset>
           ))}
-          {!rated && <p className="muted small">{t('rv.pick')}</p>}
+          {!rated && <p className="muted support">{t('rv.pick')}</p>}
           <button className="primary big" disabled={!rated} onClick={() => setStep(2)}>
             {t('common.next')}
           </button>
@@ -178,7 +183,7 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
                   onChange={(e) => setText({ ...text, [p]: e.target.value })}
                   aria-describedby={`c-${p}`}
                 />
-                <span id={`c-${p}`} className="muted small">
+                <span id={`c-${p}`} className="muted support">
                   {value.length}/{REVIEW_TEXT_MAX}
                 </span>
               </div>
@@ -209,7 +214,7 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
             </p>
           )}
           <div className="row gap">
-            <button className="ghost big" onClick={() => setStep(1)}>
+            <button className="secondary big" onClick={() => setStep(1)}>
               {t('common.back')}
             </button>
             <button className="primary big" disabled={busy || !written} onClick={() => void send()}>

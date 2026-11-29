@@ -6,8 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,9 +14,12 @@ import { MOBILE_RE, PIN_RE, useAuth, weakPin } from '../auth';
 import type { Teacher } from '../auth';
 import { useLang } from '../lang';
 import { theme } from '../theme';
-import { Btn, Chip, Icon } from '../components/ui';
+import { Avatar, Btn, Card, CircleBtn, Field, Icon, ListRow, Segmented } from '../components/ui';
+import { Text } from '../components/Type';
+import { BrandMark } from '../components/BrandMark';
 import { OtpStep } from '../components/OtpStep';
-import { initials } from '../domain';
+import { Wash } from '../components/Wash';
+import { useDisplayFont } from '../fonts';
 
 const LANGS: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' },
@@ -33,6 +34,7 @@ export function AuthScreen() {
   const { accounts, login, register, resetPin, removeAccount } = useAuth();
   const { t, lang, setLang } = useLang();
   const insets = useSafeAreaInsets();
+  const display = useDisplayFont();
   const [mode, setMode] = useState<Mode>(accounts.length ? 'pick' : 'register');
   const [who, setWho] = useState<Teacher | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,6 +150,9 @@ export function AuthScreen() {
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={s.wash}>
+        <Wash />
+      </View>
       <ScrollView
         contentContainerStyle={[
           s.content,
@@ -158,48 +163,51 @@ export function AuthScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={s.brand}>
-          <View style={s.logo}>
-            <Icon name="palette-swatch-outline" size={34} color="#fff" />
+        <View style={s.top}>
+          <View style={s.brand}>
+            <BrandMark size={22} />
+            <Text style={s.brandName}>ProgressFlow</Text>
           </View>
-          <Text style={s.title}>ProgressFlow</Text>
-          <Text style={s.tag}>{t('m.auth.tagline')}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-            {LANGS.map((l) => (
-              <Chip
-                key={l.code}
-                label={l.label}
-                selected={lang === l.code}
-                onPress={() => setLang(l.code)}
-              />
-            ))}
+          <Segmented
+            options={LANGS.map((l) => ({ id: l.code, label: l.label }))}
+            value={lang}
+            onChange={setLang}
+          />
+          <View style={{ gap: 6, marginTop: theme.space.md }}>
+            <Text style={[s.title, display]} accessibilityRole="header">
+              {mode === 'pick'
+                ? t('m.auth.who')
+                : mode === 'register' || mode === 'verify'
+                  ? t('m.auth.createTitle')
+                  : mode === 'reset' && who
+                    ? t('m.otp.resetTitle', { name: who.name })
+                    : mode === 'newpin'
+                      ? t('m.otp.newPinTitle')
+                      : (who?.name ?? 'ProgressFlow')}
+            </Text>
+            <Text style={s.tag}>{mode === 'pin' && who ? who.school : t('m.auth.tagline')}</Text>
           </View>
         </View>
 
         {mode === 'pick' && (
           <View style={s.form}>
-            <Text style={s.h}>{t('m.auth.who')}</Text>
-            {accounts.map((a) => (
-              <Pressable
-                key={a.id}
-                style={s.account}
-                onPress={() => {
-                  setWho(a);
-                  go('pin');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t('m.auth.signInAs', { name: a.name })}
-              >
-                <View style={s.avatar}>
-                  <Text style={s.avatarText}>{initials(a.name)}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.name}>{a.name}</Text>
-                  <Text style={s.meta}>{a.school}</Text>
-                </View>
-                <Icon name="chevron-right" color={theme.color.textMuted} />
-              </Pressable>
-            ))}
+            <Card flush>
+              {accounts.map((a, i) => (
+                <ListRow
+                  key={a.id}
+                  divider={i > 0}
+                  leading={<Avatar name={a.name} />}
+                  title={a.name}
+                  detail={a.school}
+                  chevron
+                  label={t('m.auth.signInAs', { name: a.name })}
+                  onPress={() => {
+                    setWho(a);
+                    go('pin');
+                  }}
+                />
+              ))}
+            </Card>
             <Btn
               label={t('m.auth.createNew')}
               icon="account-plus-outline"
@@ -211,41 +219,29 @@ export function AuthScreen() {
 
         {mode === 'pin' && who && (
           <View style={s.form}>
-            <View style={s.account}>
-              <View style={s.avatar}>
-                <Text style={s.avatarText}>{initials(who.name)}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.name}>{who.name}</Text>
-                <Text style={s.meta}>{who.school}</Text>
-              </View>
-            </View>
-            <Text style={s.label}>{t('m.auth.pin')}</Text>
-            <View style={s.pinRow}>
-              <TextInput
-                style={[s.input, { flex: 1 }]}
-                value={pin}
-                onChangeText={(t) => {
-                  setPin(t.replace(/\D/g, ''));
-                  setError('');
-                }}
-                secureTextEntry={!showPin}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-                placeholder={t('m.auth.pinPh')}
-                placeholderTextColor={theme.color.textMuted}
-                onSubmitEditing={() => void signIn()}
-                accessibilityLabel={t('m.auth.pin')}
-              />
-              <Pressable
-                onPress={() => setShowPin((v) => !v)}
-                style={s.eye}
-                accessibilityLabel={showPin ? t('m.auth.hidePin') : t('m.auth.showPin')}
-              >
-                <Icon name={showPin ? 'eye-off-outline' : 'eye-outline'} />
-              </Pressable>
-            </View>
+            <Field
+              label={t('m.auth.pin')}
+              value={pin}
+              onChangeText={(v) => {
+                setPin(v.replace(/\D/g, ''));
+                setError('');
+              }}
+              secureTextEntry={!showPin}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              placeholder={t('m.auth.pinPh')}
+              onSubmitEditing={() => void signIn()}
+              right={
+                <CircleBtn
+                  plain
+                  size={40}
+                  icon={showPin ? 'eye-off-outline' : 'eye-outline'}
+                  label={showPin ? t('m.auth.hidePin') : t('m.auth.showPin')}
+                  onPress={() => setShowPin((v) => !v)}
+                />
+              }
+            />
             {error ? <Text style={s.error}>{error}</Text> : null}
             <Btn
               label={t('login.tab.signIn')}
@@ -271,53 +267,40 @@ export function AuthScreen() {
 
         {mode === 'register' && (
           <View style={s.form}>
-            <Text style={s.h}>{t('m.auth.createTitle')}</Text>
-            <Field
+            <Entry
               label={t('login.name')}
               value={name}
               onChange={setName}
               placeholder={t('m.auth.namePh')}
               cap="words"
             />
-            <Field
+            <Entry
               label={t('login.school')}
               value={school}
               onChange={setSchool}
               placeholder={t('m.auth.schoolPh')}
               cap="words"
             />
-            <Text style={s.label}>{t('login.mobile')}</Text>
-            <View style={s.pinRow}>
-              <View style={s.prefix}>
-                <Text style={s.prefixText}>+91</Text>
-              </View>
-              <TextInput
-                style={[s.input, { flex: 1 }]}
-                value={mobile}
-                onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
-                keyboardType="number-pad"
-                maxLength={10}
-                placeholder={t('m.auth.mobilePh')}
-                placeholderTextColor={theme.color.textMuted}
-                accessibilityLabel={t('login.mobile')}
-              />
-            </View>
-            <Text style={s.label}>{t('login.voiceLang')}</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {LANGS.map((l) => (
-                <Chip
-                  key={l.code}
-                  label={l.label}
-                  selected={language === l.code}
-                  onPress={() => {
-                    setLanguage(l.code);
-                    setLang(l.code);
-                  }}
-                />
-              ))}
-            </View>
-            <Text style={s.hint}>{t('m.auth.langHint')}</Text>
             <Field
+              label={t('login.mobile')}
+              prefix="+91"
+              value={mobile}
+              onChangeText={(v) => setMobile(v.replace(/\D/g, '').slice(0, 10))}
+              keyboardType="number-pad"
+              maxLength={10}
+              placeholder={t('m.auth.mobilePh')}
+            />
+            <Text style={s.label}>{t('login.voiceLang')}</Text>
+            <Segmented
+              options={LANGS.map((l) => ({ id: l.code, label: l.label }))}
+              value={language}
+              onChange={(code) => {
+                setLanguage(code);
+                setLang(code);
+              }}
+            />
+            <Text style={s.hint}>{t('m.auth.langHint')}</Text>
+            <Entry
               label={t('m.auth.createPin')}
               value={pin1}
               onChange={(t) => setPin1(t.replace(/\D/g, ''))}
@@ -325,7 +308,7 @@ export function AuthScreen() {
               max={6}
               numeric
             />
-            <Field
+            <Entry
               label={t('m.auth.confirmPin')}
               value={pin2}
               onChange={(t) => setPin2(t.replace(/\D/g, ''))}
@@ -375,7 +358,6 @@ export function AuthScreen() {
 
         {mode === 'reset' && who && (
           <View style={s.form}>
-            <Text style={s.h}>{t('m.otp.resetTitle', { name: who.name })}</Text>
             <OtpStep phone={who.phone} onVerified={() => go('newpin')} onBack={() => go('pin')} />
             <Pressable onPress={erase} hitSlop={8}>
               <Text style={[s.link, { color: theme.color.danger }]}>{t('m.otp.noPhone')}</Text>
@@ -385,8 +367,7 @@ export function AuthScreen() {
 
         {mode === 'newpin' && who && (
           <View style={s.form}>
-            <Text style={s.h}>{t('m.otp.newPinTitle')}</Text>
-            <Field
+            <Entry
               label={t('m.auth.createPin')}
               value={pin1}
               onChange={(v) => setPin1(v.replace(/\D/g, ''))}
@@ -394,7 +375,7 @@ export function AuthScreen() {
               max={6}
               numeric
             />
-            <Field
+            <Entry
               label={t('m.auth.confirmPin')}
               value={pin2}
               onChange={(v) => setPin2(v.replace(/\D/g, ''))}
@@ -416,7 +397,8 @@ export function AuthScreen() {
   );
 }
 
-function Field({
+/** A short form field for names and PINs. */
+function Entry({
   label,
   value,
   onChange,
@@ -436,85 +418,38 @@ function Field({
   max?: number;
 }) {
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput
-        style={s.input}
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={theme.color.textMuted}
-        autoCapitalize={cap ?? 'none'}
-        secureTextEntry={secure}
-        keyboardType={numeric ? 'number-pad' : 'default'}
-        maxLength={max}
-        accessibilityLabel={label}
-      />
-    </View>
+    <Field
+      label={label}
+      value={value}
+      onChangeText={onChange}
+      placeholder={placeholder}
+      autoCapitalize={cap ?? 'none'}
+      secureTextEntry={secure}
+      keyboardType={numeric ? 'number-pad' : 'default'}
+      maxLength={max}
+    />
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { paddingHorizontal: theme.space.lg, gap: theme.space.lg },
-  brand: { alignItems: 'center', gap: 6 },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    backgroundColor: theme.color.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { fontSize: theme.font.display, fontWeight: '800', color: theme.color.text },
-  tag: { fontSize: 14, color: theme.color.textMuted },
+  content: { paddingHorizontal: theme.gutter, gap: theme.space.lg },
+  wash: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
+  top: { gap: theme.space.md },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandName: { fontSize: 18, fontWeight: '700' },
+  title: { fontSize: theme.font.hero, lineHeight: 44, color: theme.color.text },
+  tag: { fontSize: theme.font.body, color: theme.color.textSoft },
   form: { gap: theme.space.md },
-  h: { fontSize: theme.font.title, fontWeight: '700', color: theme.color.text },
-  label: { fontSize: 13, fontWeight: '700', color: theme.color.textMuted },
-  hint: { fontSize: 13, color: theme.color.textMuted },
-  input: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
-  },
-  pinRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  eye: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  prefix: {
-    minHeight: 52,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.color.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  prefixText: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.text },
-  account: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 68,
-    padding: theme.space.md,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: theme.color.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontWeight: '700', color: theme.color.primary },
-  name: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.text },
-  meta: { fontSize: 13, color: theme.color.textMuted },
+  label: { fontSize: theme.font.support, fontWeight: '600', color: theme.color.textSoft },
+  hint: { fontSize: theme.font.support, color: theme.color.textMuted },
   error: { color: theme.color.danger, fontWeight: '600' },
-  link: { color: theme.color.primary, fontWeight: '700', textAlign: 'center', paddingVertical: 6 },
+  link: {
+    color: theme.color.primary,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingVertical: 12,
+  },
   agree: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 48 },
-  agreeText: { flex: 1, fontSize: 14, color: theme.color.text },
+  agreeText: { flex: 1, fontSize: theme.font.support },
 });

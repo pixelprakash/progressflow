@@ -13,6 +13,7 @@ export const site = {
     return `${this.appUrl.replace(/\/$/, '')}/student`;
   },
   contactEmail: 'pilot@progressflow.example',
-  /** Fill in once the institution and funder are confirmed. */
-  affiliation: '',
+  /** As credited in README.md and LICENSE. Add the funder once confirmed. No institute logo
+   *  without written permission. */
+  institution: 'Department of Design, IIT Hyderabad',
 };

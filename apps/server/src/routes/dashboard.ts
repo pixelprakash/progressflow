@@ -144,20 +144,30 @@ dashboardRouter.get('/overview', async (req, res) => {
   const d = await load(req.teacherId!);
   const subs = summaries(d);
   const avg = mean(subs.flatMap((s) => (s.average === null ? [] : [s.average])));
+  const pending = await prisma.assessment.findMany({
+    where: {
+      assessorType: 'peer',
+      approved: false,
+      deletedAt: null,
+      assignment: { klass: { teacherId: req.teacherId! } },
+    },
+    select: { ofAssessmentId: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const byId = new Map(subs.map((s) => [s.id, s]));
   const out: Overview = {
+    reviewQueue: [...new Set(pending.map((p) => p.ofAssessmentId))].flatMap((id) => {
+      const piece = id ? byId.get(id) : undefined;
+      return piece
+        ? [{ submissionId: piece.id, studentName: piece.studentName, classLabel: piece.classLabel }]
+        : [];
+    }),
     counts: {
       classes: d.klasses.length,
       students: d.klasses.reduce((n, k) => n + k.enrollments.length, 0),
       submissions: subs.length,
       waiting: subs.filter(isWaiting).length,
-      pendingReviews: await prisma.assessment.count({
-        where: {
-          assessorType: 'peer',
-          approved: false,
-          deletedAt: null,
-          assignment: { klass: { teacherId: req.teacherId! } },
-        },
-      }),
+      pendingReviews: pending.length,
     },
     average: avg === null ? null : round(avg),
     classes: d.klasses.map((k) => classSummary(k, subs, d.criteria)),

@@ -1,41 +1,22 @@
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/400-italic.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource-variable/anek-latin';
+@import '@fontsource/tiro-devanagari-hindi/400.css';
+@import './tokens.css';
 
+/* Colour, type and shape come from tokens.css (generated). One light theme, as in the product. */
 :root {
-  color-scheme: light dark;
-  --bg: #fbfbf8;
-  --code: #f0f0ea;
-  --fg: #1a1a1a;
-  --muted: #55554f;
-  --link: #0b4fb3;
-  --visited: #6a2c9e;
-  --rule: #cfcfc6; /* decorative dividers */
-  --ctl: #6b6b64; /* borders of things you can press: 4.5:1 */
-  --good: #17622b;
-  --warn: #7a4f00;
-  --todo: #55554f;
-  --mark: #fff1a8;
-  --focus: #0b4fb3;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171b;
-    --code: #1e2126;
-    --fg: #ebebe8;
-    --muted: #b3b3ac;
-    --link: #8db8ff;
-    --visited: #c9a8ff;
-    --rule: #34373d;
-    --ctl: #9a9da4;
-    --good: #7bd08f;
-    --warn: #e8b84a;
-    --todo: #b3b3ac;
-    --mark: #5c4d00;
-    --focus: #8db8ff;
-  }
+  color-scheme: light;
+  --bg: var(--color-surface);
+  --code: var(--color-canvas);
+  --fg: var(--color-ink);
+  --muted: var(--color-ink3);
+  --link: var(--color-primary);
+  --visited: var(--color-primary-hover);
+  --rule: var(--color-line); /* decorative dividers */
+  --ctl: var(--color-control); /* borders of things you can press */
+  --good: var(--color-success);
+  --warn: var(--color-warning);
+  --todo: var(--color-ink3);
+  --focus: var(--color-primary);
 }
 
 * {
@@ -56,13 +37,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font:
-    400 1.125rem/1.65 'IBM Plex Sans',
-    system-ui,
-    'Noto Sans',
-    'Noto Sans Devanagari',
-    'Noto Sans Telugu',
-    sans-serif;
+  font: 400 1.1875rem/1.65 var(--font-ui);
 }
 
 a {
@@ -88,6 +63,7 @@ a:hover {
   background: var(--fg);
   color: var(--bg);
   padding: 0.6rem 1rem;
+  border-radius: var(--radius-pill);
   z-index: 10;
 }
 .skip:focus {
@@ -100,80 +76,109 @@ a:hover {
   padding: 0 1.25rem;
 }
 
-/* masthead */
+/* masthead: the opening wash, once, behind the introduction */
 .masthead {
-  padding: 3rem 0 2rem;
+  padding: 3.5rem 0 3rem;
+  background:
+    radial-gradient(70% 130% at 6% 0%, var(--color-wash-cool) 0%, transparent 66%),
+    radial-gradient(60% 120% at 96% 0%, var(--color-wash-warm) 0%, transparent 64%), var(--bg);
   border-bottom: 1px solid var(--rule);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+.eyebrow {
+  display: inline-block;
+  margin: 0 0 1rem;
+  padding: 0.25rem 1rem;
+  text-wrap: balance;
+  border: 1px solid var(--ctl);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--color-ink2);
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 .masthead h1 {
   margin: 0;
-  font-size: clamp(2.4rem, 6vw, 3.4rem);
-  line-height: 1.05;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  max-width: 20ch;
+  font: 400 clamp(2.25rem, 1.4rem + 3.8vw, 3.75rem) / 1.12 var(--font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 .sub {
-  margin: 0.6rem 0 0;
+  margin: 1rem 0 0;
   max-width: 38rem;
+  color: var(--color-ink2);
   font-size: 1.375rem;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .meta {
-  margin: 0.9rem 0 0;
+  margin: 0.75rem 0 0;
   color: var(--muted);
   font-size: 1rem;
 }
-.meta code,
 code {
   font:
-    400 0.95em 'IBM Plex Mono',
-    ui-monospace,
+    400 0.9em ui-monospace,
+    'SF Mono',
+    Menlo,
     monospace;
   background: var(--code);
   padding: 0.1em 0.35em;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .links {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin: 1.5rem 0 0;
+  margin: 2rem 0 0;
   padding: 0;
   list-style: none;
+}
+.links li {
+  margin: 0;
 }
 .btn {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0.4rem 1rem;
-  border: 2px solid var(--fg);
+  min-height: 3rem;
+  padding: 0.5rem 1.5rem;
+  border: 1.5px solid var(--ctl);
+  border-radius: var(--radius-pill);
   color: var(--fg);
-  background: transparent;
-  font-weight: 500;
-  font-size: 1rem;
+  background: var(--bg);
+  font-weight: 600;
+  font-size: 1.0625rem;
   text-decoration: none;
+  transition: background-color var(--motion-press) ease;
 }
 .btn:visited {
   color: var(--fg);
 }
 .btn:hover {
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--code);
 }
 .btn.solid {
-  background: var(--fg);
-  color: var(--bg);
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--color-action-hover) -60%, var(--color-action));
+  color: var(--color-on-primary);
 }
 .btn.solid:visited {
-  color: var(--bg);
+  color: var(--color-on-primary);
 }
 .btn.solid:hover {
-  background: transparent;
-  color: var(--fg);
+  background: var(--color-action-hover);
 }
 .note {
-  margin: 0.9rem 0 0;
-  color: var(--muted);
+  margin: 1.25rem 0 0;
+  max-width: 44rem;
+  color: var(--color-ink2);
   font-size: 1rem;
 }
 
@@ -204,9 +209,9 @@ code {
 }
 .toc a {
   display: block;
-  padding: 0.35rem 0.6rem;
-  margin-left: -0.6rem;
-  border-left: 3px solid transparent;
+  padding: 0.4rem 0.9rem;
+  margin-left: -0.9rem;
+  border-radius: var(--radius-pill);
   color: var(--fg);
   text-decoration: none;
 }
@@ -217,7 +222,8 @@ code {
   text-decoration: underline;
 }
 .toc a[aria-current='true'] {
-  border-left-color: var(--fg);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 600;
 }
 .toc-mobile {
@@ -226,16 +232,16 @@ code {
 
 main {
   max-width: 44rem;
+  min-width: 0;
 }
 section + section {
   margin-top: 3.5rem;
 }
-h2 {
-  margin: 0 0 1rem;
-  font-size: 1.85rem;
-  line-height: 1.2;
-  font-weight: 600;
+main h2 {
+  margin: 0 0 1.25rem;
+  font: 400 2.25rem/1.2 var(--font-display);
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 h2 a {
   color: inherit;
@@ -274,7 +280,7 @@ strong {
   margin: 1.5rem 0 0;
   padding: 1rem 1.25rem;
   background: var(--code);
-  border-left: 4px solid var(--fg);
+  border-radius: var(--radius-panel);
 }
 .tldr h3 {
   margin: 0 0 0.5rem;
@@ -292,6 +298,7 @@ figure img {
   max-width: 100%;
   height: auto;
   border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
 }
 figure.phone img {
   max-width: 19rem;
@@ -457,6 +464,7 @@ footer p {
     display: block;
     margin: 1rem 0 1.75rem;
     border: 1px solid var(--ctl);
+    border-radius: var(--radius-field);
   }
   .toc-mobile summary {
     padding: 0.7rem 1rem;
@@ -474,5 +482,10 @@ footer p {
   }
   .sub {
     font-size: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

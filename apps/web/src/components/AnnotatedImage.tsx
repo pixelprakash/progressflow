@@ -22,7 +22,14 @@ export function AnnotatedImage({
 
   return (
     <div className="annotated">
-      <div className="frame" style={{ aspectRatio: `${width} / ${height}` }}>
+      {/* Limit the width, never the height: a height limit would stretch a tall piece of work. */}
+      <div
+        className="frame"
+        style={{
+          aspectRatio: `${width} / ${height}`,
+          maxWidth: `calc(78vh * ${width / height})`,
+        }}
+      >
         <img src={src} alt={alt} />
         {show && strokes.length > 0 && (
           <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden>

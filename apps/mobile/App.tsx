@@ -9,6 +9,7 @@ import { SyncProvider } from './src/sync';
 import { scanPages, pickFromGallery } from './src/capture/scan';
 import { useIntake } from './src/capture/intake';
 import { PermissionsGate } from './src/permissions';
+import { useLoadFonts } from './src/fonts';
 import { usePrefs } from './src/hooks';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -16,6 +17,8 @@ import { ClassScreen } from './src/screens/ClassScreen';
 import { BatchCaptureScreen } from './src/screens/BatchCaptureScreen';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { RubricScreen } from './src/screens/RubricScreen';
+import { AccountScreen } from './src/screens/AccountScreen';
+import { TabBar } from './src/components/ui';
 import { EvaluateScreen } from './src/screens/EvaluateScreen';
 import { StudentScreen } from './src/screens/StudentScreen';
 import { theme } from './src/theme';
@@ -25,7 +28,6 @@ type Route =
   | { name: 'class'; id: string }
   | { name: 'capture'; classId: string; replaceId?: string }
   | { name: 'inbox'; classId: string }
-  | { name: 'rubric' }
   | { name: 'evaluate'; id: string }
   | { name: 'student'; id: string };
 
@@ -34,6 +36,7 @@ function Root() {
   const { t } = useLang();
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const route = stack[stack.length - 1] ?? { name: 'home' };
+  const [tab, setTab] = useState<HomeTab>('classes');
   const push = (r: Route) => setStack((s) => [...s, r]);
   const pop = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
 
@@ -43,10 +46,14 @@ function Root() {
         pop();
         return true;
       }
+      if (tab !== 'classes') {
+        setTab('classes');
+        return true;
+      }
       return false;
     });
     return () => sub.remove();
-  }, [stack.length, route.name]);
+  }, [stack.length, route.name, tab]);
 
   if (!ready)
     return (
@@ -85,13 +92,13 @@ function Root() {
           }}
         />
       );
-    case 'rubric':
-      return <RubricScreen onBack={pop} />;
     case 'evaluate':
       return (
         <EvaluateScreen
+          key={route.id}
           submissionId={route.id}
           onBack={pop}
+          onNext={(id) => setStack((st) => [...st.slice(0, -1), { name: 'evaluate', id }])}
           onStudent={(id) => push({ name: 'student', id })}
         />
       );
@@ -107,13 +114,50 @@ function Root() {
       return <ClassRoute id={route.id} pop={pop} push={push} />;
     default:
       return (
-        <HomeScreen
-          onOpenClass={(id) => push({ name: 'class', id })}
-          onRubric={() => push({ name: 'rubric' })}
-        />
+        <View style={{ flex: 1, backgroundColor: theme.color.canvas }}>
+          <View style={{ flex: 1 }}>
+            {tab === 'rubric' ? (
+              <RubricScreen />
+            ) : tab === 'account' ? (
+              <AccountScreen />
+            ) : (
+              <HomeScreen
+                onOpenClass={(id) => push({ name: 'class', id })}
+                onOpenSubmission={(id) => push({ name: 'evaluate', id })}
+                onOpenInbox={(classId) => push({ name: 'inbox', classId })}
+              />
+            )}
+          </View>
+          <TabBar
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              {
+                id: 'classes',
+                label: t('m.ui.classes'),
+                icon: 'view-grid-outline',
+                iconOn: 'view-grid',
+              },
+              {
+                id: 'rubric',
+                label: t('m.home.rubric'),
+                icon: 'clipboard-text-outline',
+                iconOn: 'clipboard-text',
+              },
+              {
+                id: 'account',
+                label: t('m.home.account'),
+                icon: 'account-circle-outline',
+                iconOn: 'account-circle',
+              },
+            ]}
+          />
+        </View>
       );
   }
 }
+
+type HomeTab = 'classes' | 'rubric' | 'account';
 
 /** The class screen with its capture shortcuts: camera, scanner or gallery all end in the inbox. */
 function ClassRoute({ id, push, pop }: { id: string; push: (r: Route) => void; pop: () => void }) {
@@ -165,6 +209,8 @@ function AuthGate() {
 }
 
 export default function App() {
+  const fontsReady = useLoadFonts();
+  if (!fontsReady) return null;
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

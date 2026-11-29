@@ -1,31 +1,59 @@
+import { design } from '@progressflow/shared';
+
 /**
- * Design tokens. Large tap targets — teachers rate one-handed, mid-class,
- * on low-end phones. Keep contrast high and controls big.
+ * The phone's view of the shared design tokens (packages/shared/src/design/tokens.ts).
+ * Teachers rate one-handed, mid-class, on low-cost phones: high contrast, big targets,
+ * nothing under 14 px, and text still follows the phone's font-size setting.
  */
+const c = design.color;
+
 export const theme = {
   color: {
-    bg: '#FFFFFF',
-    surface: '#F4F5F7',
-    text: '#1A1A1A',
-    textMuted: '#5B5B5B',
-    primary: '#2E5AAC',
-    success: '#2E7D32',
-    warning: '#B26A00',
-    danger: '#C62828',
-    border: '#DADCE0',
-    primarySoft: '#E6EDF9',
-    successBg: '#E6F4E7',
-    warningBg: '#FFF4E0',
-    dangerBg: '#FDECEA',
-    scrim: '#111111',
+    /** The page. White cards sit on it. */
+    canvas: c.canvas,
+    /** Cards, sheets, bars. */
+    bg: c.surface,
+    surface: c.canvas,
+    sunken: c.sunken,
+    text: c.ink,
+    textSoft: c.ink2,
+    textMuted: c.ink3,
+    primary: c.primary,
+    primarySoft: c.primarySoft,
+    onPrimary: c.onPrimary,
+    /** The main button on a screen. */
+    action: c.action,
+    success: c.success,
+    successBg: c.successSoft,
+    warning: c.warning,
+    warningBg: c.warningSoft,
+    danger: c.error,
+    dangerBg: c.errorSoft,
+    /** Dividers only. */
+    border: c.line,
+    /** The edge of anything you press or type in. */
+    control: c.control,
+    scrim: c.artwork,
+    washCool: c.washCool,
+    washWarm: c.washWarm,
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
-  radius: { sm: 8, md: 12, lg: 20 },
-  tapTarget: 56, // minimum height/width for interactive controls (px)
+  /** Side margin of every screen. */
+  gutter: 20,
+  radius: {
+    sm: design.radius.field,
+    md: design.radius.panel,
+    lg: design.radius.sheet,
+    pill: design.radius.pill,
+  },
+  tapTarget: 52, // height of main controls; nothing you press is under 48
   font: {
-    body: 16,
-    title: 22,
-    display: 28,
+    body: design.type.phone.body,
+    support: design.type.phone.support,
+    small: design.type.phone.small,
+    title: design.type.phone.section,
+    display: design.type.phone.title,
+    hero: 34,
   },
 } as const;
 

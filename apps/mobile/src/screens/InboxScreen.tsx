@@ -5,22 +5,34 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import type { TKey } from '@progressflow/shared';
 import type { InboxItem, Page, Submission } from '../domain';
-import { initials } from '../domain';
 import { useKinds } from '../hooks';
 import { useLang } from '../lang';
 import { moveMedia, newId, useStore } from '../store';
 import { theme } from '../theme';
 import { analyseCapture, ISSUE_TEXT, rotate90 } from '../capture/quality';
 import { detectStudent } from '../capture/identify';
-import { Btn, Header, Icon, IconBtn, Sheet } from '../components/ui';
-import { KindBar } from '../components/KindBar';
+import {
+  ActionBar,
+  Avatar,
+  Btn,
+  Card,
+  CircleBtn,
+  EmptyState,
+  Header,
+  PageTitle,
+  Icon,
+  IconBtn,
+  ListRow,
+  Sheet,
+} from '../components/ui';
+import { Text } from '../components/Type';
+import { KindPicker } from '../components/KindBar';
 
 /** A match at or above this is filed without a second look; below it the teacher confirms. */
 export const AUTO_FILE = 0.8;
@@ -65,7 +77,7 @@ export function InboxScreen({
   const review = items.filter((i) => i.sorted && !isReady(i));
   const nameOf = (id: string | null | undefined) => roster.find((x) => x.id === id);
   const open = items.find((i) => i.id === openId) ?? null;
-  const tile = (width - theme.space.md * 2 - 16) / 3;
+  const tile = Math.floor((width - theme.gutter * 2 - 20) / 3);
 
   async function readNames(list: InboxItem[]) {
     stop.current = false;
@@ -168,30 +180,31 @@ export function InboxScreen({
   return (
     <View style={s.root}>
       <Header
-        title={t('m.inb.title', { n: items.length })}
-        subtitle={t('m.inb.sub', {
-          ready: ready.length,
-          review: review.length,
-          unsorted: unsorted.length,
-        })}
         onBack={onBack}
-        right={<IconBtn icon="camera-burst" label={t('m.inb.add')} onPress={() => onCapture()} />}
+        right={<CircleBtn icon="camera-burst" label={t('m.inb.add')} onPress={() => onCapture()} />}
       />
       <ScrollView contentContainerStyle={s.content}>
+        <PageTitle
+          title={items.length === 1 ? t('m.ui.inbTitleOne') : t('m.inb.title', { n: items.length })}
+          subtitle={t('m.inb.sub', {
+            ready: ready.length,
+            review: review.length,
+            unsorted: unsorted.length,
+          })}
+        />
         {items.length === 0 ? (
-          <View style={s.empty}>
-            <Icon name="tray-full" size={44} color={theme.color.textMuted} />
-            <Text style={s.title}>{t('m.inb.empty')}</Text>
-            <Text style={s.meta}>{t('m.inb.emptyBody')}</Text>
+          <EmptyState icon="tray-full" title={t('m.inb.empty')} body={t('m.inb.emptyBody')}>
             <Btn label={t('m.class.capture')} icon="camera-burst" onPress={() => onCapture()} />
-          </View>
+          </EmptyState>
         ) : (
           <>
-            <Text style={s.label}>{t('m.inb.fileAs')}</Text>
-            <KindBar selected={kind} onSelect={setKind} padded={false} />
+            <View style={{ gap: 6 }}>
+              <Text style={s.label}>{t('m.inb.fileAs')}</Text>
+              <KindPicker selected={kind} onSelect={setKind} />
+            </View>
 
             {progress && (
-              <View style={s.progress}>
+              <Card style={s.progress}>
                 <Text style={s.title}>
                   {t('m.inb.reading', { done: progress.done, total: progress.total })}
                 </Text>
@@ -203,8 +216,13 @@ export function InboxScreen({
                     ]}
                   />
                 </View>
-                <Btn label={t('m.inb.stop')} kind="ghost" onPress={() => (stop.current = true)} />
-              </View>
+                <Btn
+                  small
+                  label={t('m.inb.stop')}
+                  kind="ghost"
+                  onPress={() => (stop.current = true)}
+                />
+              </Card>
             )}
 
             <View style={s.grid}>
@@ -265,7 +283,7 @@ export function InboxScreen({
       </ScrollView>
 
       {items.length > 0 && (
-        <View style={s.bottom}>
+        <ActionBar>
           {unsorted.length > 0 && (
             <Btn
               label={t('m.inb.read', { n: unsorted.length })}
@@ -281,7 +299,7 @@ export function InboxScreen({
             onPress={confirmFile}
             disabled={!!progress || ready.length === 0}
           />
-        </View>
+        </ActionBar>
       )}
 
       <Sheet
@@ -375,79 +393,68 @@ export function InboxScreen({
       </Sheet>
 
       <Sheet visible={picking} onClose={() => setPicking(false)} title={t('m.rev.whose')}>
-        {roster.map((st) => (
-          <Pressable
-            key={st.id}
-            style={s.pickRow}
-            onPress={() => {
-              if (open) updateInbox(open.id, { guessId: st.id, guessConfidence: 1, sorted: true });
-              setPicking(false);
-              setOpenId(null);
-            }}
-          >
-            <Icon
-              name={open?.guessId === st.id ? 'radiobox-marked' : 'radiobox-blank'}
-              color={theme.color.primary}
+        <Card flush>
+          {roster.map((st, i) => (
+            <ListRow
+              key={st.id}
+              divider={i > 0}
+              leading={<Avatar name={st.name} size={40} />}
+              title={st.name}
+              detail={t('common.roll', { n: st.rollNo })}
+              trailing={
+                open?.guessId === st.id ? (
+                  <Icon name="check-circle" color={theme.color.primary} />
+                ) : undefined
+              }
+              onPress={() => {
+                if (open)
+                  updateInbox(open.id, { guessId: st.id, guessConfidence: 1, sorted: true });
+                setPicking(false);
+                setOpenId(null);
+              }}
             />
-            <View style={s.avatar}>
-              <Text style={s.avatarText}>{initials(st.name)}</Text>
-            </View>
-            <Text style={[s.name, { flex: 1 }]}>{st.name}</Text>
-            <Text style={s.meta}>{t('common.roll', { n: st.rollNo })}</Text>
-          </Pressable>
-        ))}
+          ))}
+        </Card>
       </Sheet>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.xl * 2 },
-  empty: {
-    alignItems: 'center',
-    gap: 10,
-    padding: theme.space.lg,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-  },
-  title: { fontSize: 18, fontWeight: '700', color: theme.color.text, textAlign: 'center' },
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  label: { fontSize: 13, fontWeight: '600', color: theme.color.textMuted },
-  progress: {
-    backgroundColor: theme.color.primarySoft,
-    borderRadius: theme.radius.md,
-    padding: theme.space.md,
-    gap: 8,
-  },
-  bar: { height: 10, borderRadius: 5, backgroundColor: '#fff', overflow: 'hidden' },
-  barFill: { height: 10, backgroundColor: theme.color.primary },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  content: { padding: theme.gutter, gap: 14, paddingBottom: theme.space.xl },
+  title: { fontSize: theme.font.body, fontWeight: '700', textAlign: 'center' },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
+  label: { fontSize: theme.font.support, fontWeight: '600', color: theme.color.textSoft },
+  progress: { backgroundColor: theme.color.primarySoft, borderColor: theme.color.primarySoft },
+  bar: { height: 8, borderRadius: 4, backgroundColor: '#fff', overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: theme.color.primary },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
-    borderRadius: 8,
+    borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#ccc',
+    backgroundColor: theme.color.sunken,
     borderWidth: 2,
     borderColor: 'transparent',
   },
   tileWarn: { borderColor: theme.color.warning },
   num: {
     position: 'absolute',
-    top: 4,
-    left: 4,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
+    top: 6,
+    left: 6,
+    backgroundColor: 'rgba(16,19,28,0.72)',
+    borderRadius: 10,
+    paddingHorizontal: 7,
   },
-  numText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  numText: { color: '#fff', fontSize: theme.font.small, fontWeight: '700' },
   warnDot: {
     position: 'absolute',
-    top: 4,
-    right: 4,
+    top: 6,
+    right: 6,
     backgroundColor: theme.color.warning,
-    borderRadius: 10,
-    width: 20,
-    height: 20,
+    borderRadius: 11,
+    width: 22,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -459,21 +466,19 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
-  labelOk: { backgroundColor: 'rgba(46,125,50,0.92)' },
-  labelWarn: { backgroundColor: 'rgba(178,106,0,0.95)' },
-  labelNeutral: { backgroundColor: 'rgba(0,0,0,0.6)' },
-  label2Text: { flex: 1, color: '#fff', fontSize: 11, fontWeight: '700' },
-  bottom: {
-    padding: theme.space.md,
-    gap: 8,
-    backgroundColor: '#fff',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.color.border,
+  labelOk: { backgroundColor: theme.color.success },
+  labelWarn: { backgroundColor: theme.color.warning },
+  labelNeutral: { backgroundColor: 'rgba(16,19,28,0.72)' },
+  label2Text: { flex: 1, color: '#fff', fontSize: theme.font.small, fontWeight: '600' },
+  big: {
+    width: '100%',
+    height: 300,
+    backgroundColor: theme.color.scrim,
+    borderRadius: theme.radius.md,
   },
-  big: { width: '100%', height: 300, backgroundColor: '#1d1d1d', borderRadius: theme.radius.sm },
   student: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -483,7 +488,7 @@ const s = StyleSheet.create({
     backgroundColor: theme.color.surface,
     borderRadius: theme.radius.md,
   },
-  name: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.text },
+  name: { fontSize: theme.font.body, fontWeight: '600' },
   change: { color: theme.color.primary, fontWeight: '700' },
   banner: {
     backgroundColor: theme.color.warningBg,
@@ -492,14 +497,4 @@ const s = StyleSheet.create({
     gap: 6,
   },
   tools: { flexDirection: 'row', justifyContent: 'space-around' },
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.color.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontWeight: '700', color: theme.color.primary, fontSize: 13 },
 });

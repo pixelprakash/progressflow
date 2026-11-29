@@ -156,8 +156,11 @@ function analytics(data: AppData) {
   );
   eq(cls.assessed, 2, 'only two of five students have work');
   const cmp = compare(st, aarav.id, cls);
-  eq([cmp.rank, cmp.of], [2, 2], 'Aarav (mean 2.75) ranks below Diya (2.88)');
-  eq(cmp.percentile, 50, 'percentile: at or above half the class');
+  ok(
+    cmp.overallDiff !== null && cmp.overallDiff < 0,
+    'Aarav (2.75) is a little under the class average',
+  );
+  ok(!('rank' in cmp) && !('percentile' in cmp), 'no rank or percentile is produced');
   const an = analyse(
     data.submissions.filter((s) => s.studentId === aarav.id),
     keys,

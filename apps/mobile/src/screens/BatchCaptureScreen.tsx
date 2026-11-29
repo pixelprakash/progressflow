@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useLang } from '../lang';
 import { moveMedia, newId, useStore } from '../store';
 import { theme } from '../theme';
 import { Btn, Icon } from '../components/ui';
+import { Text } from '../components/Type';
 
 /**
  * Photograph a whole stack of papers one after another, with no review in
@@ -138,12 +139,12 @@ export function BatchCaptureScreen({
         </Pressable>
       </View>
 
-      <View style={s.guide} pointerEvents="none">
-        <Text style={s.guideText}>{replaceId ? t('m.cap.retakeHint') : t('m.cap.hint')}</Text>
-      </View>
-
       <View style={[s.bottom, { paddingBottom: insets.bottom + 16 }]}>
         {error && <Text style={s.error}>{t('m.cap.fail')}</Text>}
+        {/* Under the paper, never across it. It steps aside once the stack is under way. */}
+        {(shots === 0 || replaceId) && (
+          <Text style={s.guideText}>{replaceId ? t('m.cap.retakeHint') : t('m.cap.hint')}</Text>
+        )}
         <View style={s.controls}>
           <View style={s.side}>
             {last ? (
@@ -185,7 +186,7 @@ const s = StyleSheet.create({
   permTitle: { color: '#fff', fontSize: 22, fontWeight: '700' },
   permBody: {
     color: '#ddd',
-    fontSize: 16,
+    fontSize: theme.font.body,
     textAlign: 'center',
     paddingHorizontal: theme.space.lg,
     lineHeight: 23,
@@ -214,16 +215,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  pillText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  guide: { position: 'absolute', top: '45%', left: 0, right: 0, alignItems: 'center' },
+  pillText: { color: '#fff', fontWeight: '700', fontSize: theme.font.small },
   guideText: {
     color: '#fff',
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    fontSize: 14,
-    overflow: 'hidden',
+    textAlign: 'center',
+    paddingHorizontal: theme.space.lg,
+    fontSize: theme.font.support,
   },
   bottom: {
     position: 'absolute',

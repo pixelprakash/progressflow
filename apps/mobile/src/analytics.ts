@@ -124,13 +124,9 @@ export function classStats(
   };
 }
 
+/** How a student stands against the class average. No rank: growth is not a league table. */
 export interface Comparison {
   rows: { key: string; student: number | null; klass: number | null; diff: number | null }[];
-  /** 1 = highest in the class; null if the student has no scored work. */
-  rank: number | null;
-  of: number;
-  /** Share of the class the student is at or above, 0–100. */
-  percentile: number | null;
   overallDiff: number | null;
 }
 
@@ -145,15 +141,8 @@ export function compare(stats: StudentStats, studentId: string, cls: ClassStats)
     };
   });
   const mine = cls.perStudent.get(studentId) ?? null;
-  const all = [...cls.perStudent.values()].filter((v): v is number => v !== null);
   return {
     rows,
-    rank: mine === null ? null : 1 + all.filter((v) => v > mine).length,
-    of: all.length,
-    percentile:
-      mine === null || !all.length
-        ? null
-        : Math.round((all.filter((v) => v <= mine).length / all.length) * 100),
     overallDiff: mine !== null && cls.overallMean !== null ? mine - cls.overallMean : null,
   };
 }

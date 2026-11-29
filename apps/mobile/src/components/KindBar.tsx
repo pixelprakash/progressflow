@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DEFAULT_TYPES, isBuiltinType } from '../domain';
 import { useKinds } from '../hooks';
 import { useLang } from '../lang';
 import { newId, useStore } from '../store';
 import { theme } from '../theme';
-import { Btn, Chip, Icon, Sheet } from './ui';
+import { Btn, Chip, Icon, OptionRow, PickerPill, Sheet } from './ui';
+import { Text, TextInput } from './Type';
 
 /**
  * The row of assessment types (Assignment, Exam 1, Exam 2, Quarterly…). Slides
@@ -45,15 +46,73 @@ export function KindBar({
             onPress={() => onSelect(k.id)}
           />
         ))}
-        <Chip
-          label={t('kinds.edit')}
-          icon="pencil-outline"
-          color={theme.color.textMuted}
-          onPress={() => setEditing(true)}
-        />
+        <Chip label={t('kinds.edit')} icon="pencil-outline" onPress={() => setEditing(true)} />
       </ScrollView>
       <KindEditor visible={editing} onClose={() => setEditing(false)} />
     </>
+  );
+}
+
+/**
+ * The same choice as a single pill: it shows the current type and opens the list. Used where
+ * the row of types would push the real work off the screen.
+ */
+export function KindPicker({
+  selected,
+  onSelect,
+  all,
+}: {
+  selected: string;
+  onSelect: (id: string) => void;
+  /** Adds "All types" at the top; its id is the empty string. */
+  all?: boolean;
+}) {
+  const kinds = useKinds();
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const choose = (id: string) => {
+    onSelect(id);
+    setOpen(false);
+  };
+  return (
+    <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+      <PickerPill
+        hint={t('m.ui.kindLabel')}
+        icon={selected ? kinds.icon(selected) : 'shape-outline'}
+        label={selected ? kinds.label(selected) : t('m.ui.allTypes')}
+        onPress={() => setOpen(true)}
+      />
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t('m.ui.kindLabel')}>
+        {all ? (
+          <OptionRow
+            icon="shape-outline"
+            label={t('m.ui.allTypes')}
+            selected={selected === ''}
+            onPress={() => choose('')}
+          />
+        ) : null}
+        {kinds.types.map((k) => (
+          <OptionRow
+            key={k.id}
+            icon={kinds.icon(k.id)}
+            label={kinds.label(k.id)}
+            selected={selected === k.id}
+            onPress={() => choose(k.id)}
+          />
+        ))}
+        <Btn
+          kind="ghost"
+          icon="pencil-outline"
+          label={t('kinds.title')}
+          onPress={() => {
+            setOpen(false);
+            setEditing(true);
+          }}
+        />
+      </Sheet>
+      <KindEditor visible={editing} onClose={() => setEditing(false)} />
+    </View>
   );
 }
 
@@ -193,7 +252,7 @@ const s = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     borderWidth: 1,
-    borderColor: theme.color.border,
+    borderColor: theme.color.control,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 12,
     fontSize: theme.font.body,
@@ -202,5 +261,5 @@ const s = StyleSheet.create({
   },
   sq: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.25 },
-  meta: { fontSize: 13, color: theme.color.textMuted },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
 });

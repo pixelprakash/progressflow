@@ -84,9 +84,30 @@ export function App() {
 
       <header className="masthead">
         <div className="wrap">
-          <h1>{site.name}</h1>
+          <div className="brand">
+            <svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true">
+              <g fill="var(--color-primary)">
+                <rect y="18" width="9" height="8" />
+                <rect x="11.5" y="12" width="9" height="14" />
+                <rect x="23" y="6" width="9" height="20" />
+              </g>
+              <rect
+                x="35.25"
+                y=".75"
+                width="7.5"
+                height="24.5"
+                fill="none"
+                stroke="var(--color-primary)"
+                strokeWidth="1.5"
+              />
+            </svg>
+            {site.name}
+          </div>
+          <p className="eyebrow">{site.institution}</p>
+          <h1>Assessing art and design work in Indian classrooms</h1>
           <p className="sub">
-            A phone app and web dashboard for assessing art and design work in Indian classrooms.
+            {site.name} is a phone app and web dashboard built from research with art teachers: one
+            shared rubric, quick feedback and a record of every child&rsquo;s growth.
           </p>
           <p className="meta">
             Research prototype · version {site.version} · updated {site.updated}
@@ -186,17 +207,18 @@ export function App() {
               <figcaption>
                 <strong>Figure 1.</strong> The review screen right after scanning. The page is an
                 exercise-book cover, not student work. The numbers under “Good scan” are the raw
-                readings the app uses to decide whether to ask for a retake.
+                readings the app uses to decide whether to ask for a retake. This picture shows the
+                earlier design of the app.
               </figcaption>
             </figure>
 
             <figure>
               <img
                 src="/shots/dash-class.jpg"
-                width={800}
-                height={528}
+                width={1559}
+                height={1071}
                 loading="lazy"
-                alt="The web dashboard page for Class 7-B. Four summary boxes show 5 students, 6 submissions, 0 to evaluate and an average level of 2.8. Below are horizontal bars for the class average on each of four criteria, and the start of a line chart of the class trend."
+                alt="The dashboard page for Class 7-B. A row of figures shows 5 students, 6 submissions, 0 to evaluate and an average level of 2.8 out of 4. Below, one panel lists the class average for each of four criteria as four small blocks and a level name. A second panel, Class trend, shows each criterion moving from its first to its latest level, with one column for each piece of work."
               />
               <figcaption>
                 <strong>Figure 2.</strong> Class page in the web dashboard: class averages for each
@@ -207,10 +229,10 @@ export function App() {
             <figure>
               <img
                 src="/shots/dash-submission.jpg"
-                width={800}
-                height={536}
+                width={1559}
+                height={1350}
                 loading="lazy"
-                alt="A single submission in the dashboard. A pencil drawing of two round fruit and a bowl has a red circle, a blue arrow and a yellow highlight drawn over it. On the right, four rubric criteria show their level from one to four with a short description."
+                alt="A single piece of work in the dashboard. A pencil drawing of two round fruit and a bowl has a red circle, a blue arrow and a yellow highlight drawn over it. Beside it, four rubric criteria each show their level as blocks, a number, a name and a short description, followed by the teacher's note for the student."
               />
               <figcaption>
                 <strong>Figure 3.</strong> One submission: the drawing with the teacher’s markup on
@@ -516,9 +538,8 @@ export function App() {
               <summary>Who is building it?</summary>
               <div className="body">
                 <p>
-                  A small research team working on assessment in art and design education.{' '}
-                  {site.affiliation ||
-                    'We will add the institution and funder here once they are confirmed.'}
+                  A small research team working on assessment in art and design education, led from
+                  the {site.institution}.
                 </p>
               </div>
             </details>

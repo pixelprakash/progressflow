@@ -14,6 +14,11 @@
     "eas-build-post-install": "npm --prefix ../.. run build:shared && npm --prefix ../.. exec patch-package"
   },
   "dependencies": {
+    "@expo-google-fonts/anek-devanagari": "^0.4.1",
+    "@expo-google-fonts/anek-latin": "^0.4.2",
+    "@expo-google-fonts/anek-telugu": "^0.4.1",
+    "@expo-google-fonts/tiro-devanagari-hindi": "^0.4.1",
+    "@expo-google-fonts/tiro-telugu": "^0.4.0",
     "@expo/vector-icons": "~14.0.4",
     "@progressflow/shared": "*",
     "@react-native-firebase/app": "^21.14.0",
@@ -28,6 +33,7 @@
     "expo-crypto": "~14.0.2",
     "expo-document-picker": "~13.0.3",
     "expo-file-system": "~18.0.12",
+    "expo-font": "~13.0.4",
     "expo-haptics": "~14.0.1",
     "expo-image-manipulator": "~13.0.6",
     "expo-image-picker": "~16.0.6",

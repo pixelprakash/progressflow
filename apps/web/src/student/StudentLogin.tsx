@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api';
 import { LanguageSwitch, useLang } from '../i18n';
+import { BrandMark } from '../components/Level';
 import { useStudent } from './session';
 
 export function StudentLogin() {
@@ -25,10 +26,13 @@ export function StudentLogin() {
   }
 
   return (
-    <main className="auth">
+    <main className="auth student-shell">
       <form className="auth-card student" onSubmit={(e) => void submit(e)} noValidate>
         <div className="row between">
-          <strong>ProgressFlow</strong>
+          <span className="brand-row">
+            <BrandMark />
+            <strong>ProgressFlow</strong>
+          </span>
           <LanguageSwitch />
         </div>
         <h1>{t('sp.openTitle')}</h1>
@@ -62,8 +66,8 @@ export function StudentLogin() {
         <button className="primary big" disabled={busy || code.length !== 6}>
           {t('sp.open')}
         </button>
-        <p className="small">
-          <Link to="/">←</Link>
+        <p>
+          <Link to="/">{t('common.back')}</Link>
         </p>
       </form>
     </main>

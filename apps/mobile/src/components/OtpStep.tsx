@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useLang } from '../lang';
 import { DEMO_CODE, OTP_RE, OtpError, RESEND_SECONDS, otpMode, startOtp } from '../otp';
 import type { OtpSession } from '../otp';
 import { theme } from '../theme';
-import { Btn, Icon } from './ui';
+import { Btn, Notice } from './ui';
+import { Text, TextInput } from './Type';
 
 /**
  * Sends a six-digit code to `phone` and waits for it. Calls `onVerified` when the
@@ -85,7 +86,6 @@ export function OtpStep({
 
   return (
     <View style={s.wrap}>
-      <Text style={s.h}>{t('m.otp.title')}</Text>
       <Text style={s.body}>
         {state === 'sending'
           ? t('m.otp.sending', { phone })
@@ -93,12 +93,7 @@ export function OtpStep({
             ? t('m.otp.failed')
             : t('m.otp.sent', { phone })}
       </Text>
-      {otpMode === 'demo' && (
-        <View style={s.demo}>
-          <Icon name="information-outline" size={18} color={theme.color.warning} />
-          <Text style={s.demoText}>{t('m.otp.demo', { code: DEMO_CODE })}</Text>
-        </View>
-      )}
+      {otpMode === 'demo' && <Notice text={t('m.otp.demo', { code: DEMO_CODE })} />}
       {state === 'ready' && (
         <TextInput
           style={s.input}
@@ -151,30 +146,26 @@ export function OtpStep({
 
 const s = StyleSheet.create({
   wrap: { gap: theme.space.md },
-  h: { fontSize: 22, fontWeight: '700', color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.textMuted, lineHeight: 23 },
-  demo: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    backgroundColor: theme.color.warningBg,
-    borderRadius: theme.radius.sm,
-    padding: 10,
-  },
-  demoText: { flex: 1, fontSize: 13, color: theme.color.text },
+  body: { fontSize: theme.font.body, color: theme.color.textSoft, lineHeight: 25 },
   input: {
-    minHeight: 64,
-    backgroundColor: '#fff',
+    minHeight: 68,
+    backgroundColor: theme.color.bg,
     borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
+    borderWidth: 1.5,
+    borderColor: theme.color.control,
     paddingHorizontal: 12,
-    fontSize: 28,
+    fontSize: 30,
     letterSpacing: 10,
     textAlign: 'center',
     fontWeight: '700',
     color: theme.color.text,
   },
-  error: { color: theme.color.danger, fontSize: 14, fontWeight: '600' },
-  link: { color: theme.color.primary, fontWeight: '600', textAlign: 'center', fontSize: 15 },
+  error: { color: theme.color.danger, fontSize: theme.font.small, fontWeight: '600' },
+  link: {
+    color: theme.color.primary,
+    fontWeight: '600',
+    textAlign: 'center',
+    fontSize: theme.font.support,
+    paddingVertical: 8,
+  },
 });

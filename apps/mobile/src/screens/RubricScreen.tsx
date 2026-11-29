@@ -1,12 +1,23 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { levelLabel } from '@progressflow/shared';
 import type { CriterionGuide, PerformanceLevel } from '@progressflow/shared';
 import { useRubric } from '../hooks';
 import { useLang } from '../lang';
 import { newId, useStore } from '../store';
 import { theme } from '../theme';
-import { Btn, Header, Icon, Sheet } from '../components/ui';
+import {
+  Btn,
+  Card,
+  CircleBtn,
+  Field,
+  Header,
+  PageTitle,
+  Icon,
+  IconDisc,
+  Sheet,
+} from '../components/ui';
+import { Text } from '../components/Type';
 
 const ICONS = [
   'grid',
@@ -28,16 +39,6 @@ const ICONS = [
   'target',
   'flower-outline',
 ];
-const COLORS = [
-  '#2E5AAC',
-  '#C2410C',
-  '#2E7D32',
-  '#7B3FA0',
-  '#B91C1C',
-  '#0E7490',
-  '#A16207',
-  '#BE185D',
-];
 const LEVELS: PerformanceLevel[] = [1, 2, 3, 4];
 const MAX = 8;
 
@@ -45,7 +46,8 @@ const blank = (): CriterionGuide => ({
   key: `c_${newId().slice(0, 8).replace(/-/g, '')}`,
   name: '',
   icon: 'star-outline',
-  color: COLORS[5]!,
+  // Kept because the stored and synced rubric has a colour; the interface no longer uses it.
+  color: '#2340B0',
   tagline: '',
   lookFor: [],
   askStudent: '',
@@ -53,7 +55,7 @@ const blank = (): CriterionGuide => ({
 });
 
 /** The teacher's rubric: add, rename, reorder and remove criteria, and write what each level looks like. */
-export function RubricScreen({ onBack }: { onBack: () => void }) {
+export function RubricScreen() {
   const { data, setRubric } = useStore();
   const { t, lang } = useLang();
   const rubric = useRubric();
@@ -111,64 +113,58 @@ export function RubricScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={s.root}>
-      <Header title={t('rb.title')} subtitle={t('rb.sub', { n: rubric.length })} onBack={onBack} />
+      <Header />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <PageTitle title={t('rb.title')} subtitle={t('rb.sub', { n: rubric.length })} />
         <Text style={s.meta}>{t('rb.intro')}</Text>
         {rubric.map((g, i) => (
-          <View key={g.key} style={s.card}>
-            <View style={[s.badge, { backgroundColor: g.color }]}>
-              <Icon name={g.icon} color="#fff" size={24} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.name}>{g.name}</Text>
-              <Text style={s.meta} numberOfLines={2}>
-                {g.tagline || t('rb.noTagline')}
-              </Text>
-            </View>
+          <Card key={g.key} flush>
+            <Pressable
+              onPress={() => {
+                setIsNew(false);
+                setEditing(g);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('rb.edit')}: ${g.name}`}
+              style={({ pressed }) => [s.card, pressed && { backgroundColor: theme.color.surface }]}
+            >
+              <IconDisc name={g.icon} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.name}>{g.name}</Text>
+                <Text style={s.meta} numberOfLines={2}>
+                  {g.tagline || t('rb.noTagline')}
+                </Text>
+              </View>
+              <Icon name="pencil-outline" size={20} color={theme.color.textMuted} />
+            </Pressable>
             <View style={s.actions}>
-              <View style={s.pair}>
-                <Pressable
-                  onPress={() => move(i, -1)}
-                  disabled={i === 0}
-                  hitSlop={6}
-                  style={[s.sq, i === 0 && s.off]}
-                  accessibilityLabel={t('kinds.up')}
-                >
-                  <Icon name="arrow-up" />
-                </Pressable>
-                <Pressable
-                  onPress={() => move(i, 1)}
-                  disabled={i === rubric.length - 1}
-                  hitSlop={6}
-                  style={[s.sq, i === rubric.length - 1 && s.off]}
-                  accessibilityLabel={t('kinds.down')}
-                >
-                  <Icon name="arrow-down" />
-                </Pressable>
-              </View>
-              <View style={s.pair}>
-                <Pressable
-                  onPress={() => {
-                    setIsNew(false);
-                    setEditing(g);
-                  }}
-                  hitSlop={6}
-                  style={s.sq}
-                  accessibilityLabel={t('rb.edit')}
-                >
-                  <Icon name="pencil-outline" color={theme.color.primary} />
-                </Pressable>
-                <Pressable
-                  onPress={() => remove(g)}
-                  hitSlop={6}
-                  style={s.sq}
-                  accessibilityLabel={t('rb.remove')}
-                >
-                  <Icon name="trash-can-outline" color={theme.color.danger} />
-                </Pressable>
-              </View>
+              <CircleBtn
+                plain
+                size={44}
+                icon="arrow-up"
+                label={`${t('kinds.up')}: ${g.name}`}
+                disabled={i === 0}
+                onPress={() => move(i, -1)}
+              />
+              <CircleBtn
+                plain
+                size={44}
+                icon="arrow-down"
+                label={`${t('kinds.down')}: ${g.name}`}
+                disabled={i === rubric.length - 1}
+                onPress={() => move(i, 1)}
+              />
+              <View style={{ flex: 1 }} />
+              <CircleBtn
+                plain
+                size={44}
+                icon="trash-can-outline"
+                color={theme.color.danger}
+                label={`${t('rb.remove')}: ${g.name}`}
+                onPress={() => remove(g)}
+              />
             </View>
-          </View>
+          </Card>
         ))}
         <Btn
           label={t('rb.add')}
@@ -203,22 +199,18 @@ export function RubricScreen({ onBack }: { onBack: () => void }) {
       >
         {editing && (
           <>
-            <Text style={s.label}>{t('rb.name')}</Text>
-            <TextInput
-              style={s.input}
+            <Field
+              label={t('rb.name')}
               value={editing.name}
               onChangeText={(name) => patch({ name })}
               placeholder={t('rb.namePh')}
-              placeholderTextColor={theme.color.textMuted}
               maxLength={40}
             />
-            <Text style={s.label}>{t('rb.tagline')}</Text>
-            <TextInput
-              style={s.input}
+            <Field
+              label={t('rb.tagline')}
               value={editing.tagline}
               onChangeText={(tagline) => patch({ tagline })}
               placeholder={t('rb.taglinePh')}
-              placeholderTextColor={theme.color.textMuted}
               maxLength={80}
             />
 
@@ -231,7 +223,7 @@ export function RubricScreen({ onBack }: { onBack: () => void }) {
                   style={[
                     s.pick,
                     editing.icon === ic && {
-                      borderColor: editing.color,
+                      borderColor: theme.color.primary,
                       backgroundColor: theme.color.surface,
                     },
                   ]}
@@ -240,49 +232,29 @@ export function RubricScreen({ onBack }: { onBack: () => void }) {
                 >
                   <Icon
                     name={ic}
-                    color={editing.icon === ic ? editing.color : theme.color.textMuted}
+                    color={editing.icon === ic ? theme.color.primary : theme.color.textMuted}
                   />
                 </Pressable>
-              ))}
-            </View>
-            <Text style={s.label}>{t('rb.colour')}</Text>
-            <View style={s.grid}>
-              {COLORS.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => patch({ color: c })}
-                  style={[s.swatch, { backgroundColor: c }, editing.color === c && s.swatchOn]}
-                  accessibilityLabel={c}
-                  accessibilityState={{ selected: editing.color === c }}
-                />
               ))}
             </View>
 
             <Text style={s.label}>{t('rb.levels')}</Text>
             {LEVELS.map((l) => (
-              <View key={l} style={{ gap: 4 }}>
-                <Text style={s.levelHead}>
-                  {l} · {levelLabel(lang, l)}
-                </Text>
-                <TextInput
-                  style={[s.input, { minHeight: 72 }]}
-                  multiline
-                  textAlignVertical="top"
-                  maxLength={400}
-                  value={editing.levels[l]}
-                  onChangeText={(x) => patch({ levels: { ...editing.levels, [l]: x } })}
-                  placeholder={t('rb.levelPh')}
-                  placeholderTextColor={theme.color.textMuted}
-                />
-              </View>
+              <Field
+                key={l}
+                label={`${l} · ${levelLabel(lang, l)}`}
+                multiline
+                maxLength={400}
+                value={editing.levels[l]}
+                onChangeText={(x) => patch({ levels: { ...editing.levels, [l]: x } })}
+                placeholder={t('rb.levelPh')}
+              />
             ))}
-            <Text style={s.label}>{t('rb.ask')}</Text>
-            <TextInput
-              style={s.input}
+            <Field
+              label={t('rb.ask')}
               value={editing.askStudent}
               onChangeText={(askStudent) => patch({ askStudent })}
               placeholder={t('rb.askPh')}
-              placeholderTextColor={theme.color.textMuted}
             />
             <Btn label={t('rb.save')} icon="check" onPress={save} />
           </>
@@ -293,58 +265,28 @@ export function RubricScreen({ onBack }: { onBack: () => void }) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.xl * 2 },
-  card: {
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  content: { padding: theme.gutter, gap: 12, paddingBottom: theme.space.xl },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: theme.space.md },
+  name: { fontSize: theme.font.body, fontWeight: '700' },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: theme.space.sm,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
+    gap: 4,
+    paddingHorizontal: 8,
+    borderTopWidth: 1,
+    borderTopColor: theme.color.border,
   },
-  badge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.text },
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  actions: { alignItems: 'flex-end' },
-  pair: { flexDirection: 'row' },
-  sq: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: 0.25 },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.color.textMuted,
-    textTransform: 'uppercase',
-    marginTop: 4,
-  },
-  levelHead: { fontSize: 14, fontWeight: '700', color: theme.color.text },
-  input: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: theme.font.body,
-    color: theme.color.text,
-  },
+  label: { fontSize: theme.font.support, fontWeight: '600', color: theme.color.textSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pick: {
     width: 48,
     height: 48,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: theme.color.border,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: theme.color.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: '#fff' },
-  swatchOn: { borderColor: theme.color.text },
 });

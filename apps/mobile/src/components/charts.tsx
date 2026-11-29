@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
   G,
@@ -9,12 +9,15 @@ import Svg, {
   Rect,
   Text as SvgText,
 } from 'react-native-svg';
+import { useLang } from '../lang';
 import { theme } from '../theme';
+import { Text } from './Type';
 
 /** Charts for the student and class views. All on the 1–4 performance scale. */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const BAND = ['#FDECEA', '#FFF4E0', '#E6F4E7', '#DCEBFA']; // levels 1–4, light to strong
+// Quiet alternating bands for the four levels, so the line carries the colour.
+const BAND = [theme.color.surface, theme.color.sunken, theme.color.surface, theme.color.sunken];
 const INK = theme.color.text;
 const MUTED = theme.color.textMuted;
 
@@ -46,9 +49,11 @@ export function TrendChart({
   /** Level names for the right-hand axis, 1–4. */
   bandLabels?: string[];
 }) {
-  const padL = 12,
-    padR = bandLabels ? 74 : 16,
-    padT = 14,
+  const { lang } = useLang();
+  // Room for a whole date under the first point and a whole level name at the right.
+  const padL = 26,
+    padR = bandLabels ? 92 : 20,
+    padT = 24,
     padB = 28;
   const all = series.flatMap((s) => s.points.map((p) => p.t));
   if (!all.length || width < 80) return null;
@@ -67,70 +72,72 @@ export function TrendChart({
 
   return (
     <Svg width={width} height={height}>
-      {[1, 2, 3, 4].map((lv) => (
-        <G key={lv}>
-          <Rect
-            x={padL}
-            y={y(lv + 0.5)}
-            width={width - padL - padR}
-            height={y(lv - 0.5) - y(lv + 0.5)}
-            fill={BAND[lv - 1]}
-          />
-          <SvgText x={width - padR + 8} y={y(lv) + 4} fontSize={11} fill={MUTED}>
-            {bandLabels ? clip(bandLabels[lv - 1] ?? String(lv), 11) : String(lv)}
-          </SvgText>
-        </G>
-      ))}
-      {dates.map((t, i) =>
-        i % step === 0 || i === dates.length - 1 ? (
-          <SvgText key={t} x={x(t)} y={height - 8} fontSize={11} fill={MUTED} textAnchor="middle">
-            {`${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}`}
-          </SvgText>
-        ) : null,
-      )}
-      {[...light, ...heavy].map((s) => (
-        <G key={s.key}>
-          {s.points.length > 1 && (
-            <Polyline
-              points={s.points.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')}
-              fill="none"
-              stroke={s.color}
-              strokeWidth={s.heavy ? 4 : 2}
-              strokeOpacity={s.heavy ? 1 : 0.75}
-              strokeLinejoin="round"
-              strokeLinecap="round"
+      <G fontFamily={`anek-${lang}-400`}>
+        {[1, 2, 3, 4].map((lv) => (
+          <G key={lv}>
+            <Rect
+              x={padL}
+              y={y(lv + 0.5)}
+              width={width - padL - padR}
+              height={y(lv - 0.5) - y(lv + 0.5)}
+              fill={BAND[lv - 1]}
             />
-          )}
-          {s.points.map((p) => (
-            <Circle
-              key={p.t}
-              cx={x(p.t)}
-              cy={y(p.v)}
-              r={s.heavy ? 5.5 : 3}
-              fill={s.heavy ? '#fff' : s.color}
-              stroke={s.color}
-              strokeWidth={s.heavy ? 3 : 0}
-            />
-          ))}
-        </G>
-      ))}
-      {heavy.flatMap((s) =>
-        s.points.map((p, i) =>
-          i === s.points.length - 1 || i === 0 ? (
-            <SvgText
-              key={`v${p.t}`}
-              x={x(p.t)}
-              y={y(p.v) - 11}
-              fontSize={12}
-              fontWeight="700"
-              fill={INK}
-              textAnchor="middle"
-            >
-              {p.v.toFixed(1)}
+            <SvgText x={width - padR + 8} y={y(lv) + 4} fontSize={14} fill={MUTED}>
+              {bandLabels ? clip(bandLabels[lv - 1] ?? String(lv), 11) : String(lv)}
+            </SvgText>
+          </G>
+        ))}
+        {dates.map((t, i) =>
+          i % step === 0 || i === dates.length - 1 ? (
+            <SvgText key={t} x={x(t)} y={height - 8} fontSize={14} fill={MUTED} textAnchor="middle">
+              {`${new Date(t).getDate()} ${MONTHS[new Date(t).getMonth()]}`}
             </SvgText>
           ) : null,
-        ),
-      )}
+        )}
+        {[...light, ...heavy].map((s) => (
+          <G key={s.key}>
+            {s.points.length > 1 && (
+              <Polyline
+                points={s.points.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={s.heavy ? 4 : 2}
+                strokeOpacity={s.heavy ? 1 : 0.75}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+            {s.points.map((p) => (
+              <Circle
+                key={p.t}
+                cx={x(p.t)}
+                cy={y(p.v)}
+                r={s.heavy ? 5.5 : 3}
+                fill={s.heavy ? '#fff' : s.color}
+                stroke={s.color}
+                strokeWidth={s.heavy ? 3 : 0}
+              />
+            ))}
+          </G>
+        ))}
+        {heavy.flatMap((s) =>
+          s.points.map((p, i) =>
+            i === s.points.length - 1 || i === 0 ? (
+              <SvgText
+                key={`v${p.t}`}
+                x={i === 0 ? x(p.t) - 8 : x(p.t) + 4}
+                y={y(p.v) - 12}
+                fontSize={14}
+                fontWeight="700"
+                fill={INK}
+                textAnchor={i === 0 ? 'start' : 'end'}
+              >
+                {p.v.toFixed(1)}
+              </SvgText>
+            ) : null,
+          ),
+        )}
+      </G>
     </Svg>
   );
 }
@@ -178,7 +185,7 @@ export function CompareBars({
             <SvgText
               x={px(v)}
               y={rows.length * rowH + 16}
-              fontSize={11}
+              fontSize={14}
               fill={MUTED}
               textAnchor="middle"
             >
@@ -190,7 +197,7 @@ export function CompareBars({
           const top = i * rowH;
           return (
             <G key={r.key}>
-              <SvgText x={0} y={top + 14} fontSize={13} fontWeight="600" fill={INK}>
+              <SvgText x={0} y={top + 14} fontSize={14} fontWeight="600" fill={INK}>
                 {clip(r.label, 26)}
               </SvgText>
               <Rect
@@ -227,7 +234,7 @@ export function CompareBars({
               <SvgText
                 x={width}
                 y={top + 33}
-                fontSize={13}
+                fontSize={14}
                 fontWeight="700"
                 fill={INK}
                 textAnchor="end"
@@ -341,7 +348,7 @@ export function Radar({
             key={`t${a.key}`}
             x={lx}
             y={ly + 4}
-            fontSize={12}
+            fontSize={14}
             fontWeight="600"
             fill={INK}
             textAnchor={anchor}
@@ -455,11 +462,17 @@ const s = StyleSheet.create({
   legend: { flexDirection: 'row', gap: 16, marginTop: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 16, height: 10, borderRadius: 3 },
-  legendText: { fontSize: 13, color: MUTED },
+  legendText: { fontSize: theme.font.small, color: MUTED },
   hmRow: { flexDirection: 'row', gap: 4, alignItems: 'stretch' },
   hmLabel: { width: 96, justifyContent: 'center' },
-  hmLabelText: { flex: 1, fontSize: 13, fontWeight: '600', color: INK },
-  hmHead: { flex: 1, fontSize: 12, fontWeight: '700', color: MUTED, textAlign: 'center' },
+  hmLabelText: { flex: 1, fontSize: theme.font.small, fontWeight: '600', color: INK },
+  hmHead: {
+    flex: 1,
+    fontSize: theme.font.small,
+    fontWeight: '700',
+    color: MUTED,
+    textAlign: 'center',
+  },
   hmCell: {
     flex: 1,
     minHeight: 44,

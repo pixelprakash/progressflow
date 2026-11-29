@@ -1,15 +1,35 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
-import { classLabel, compositeScore, initials, isSaved } from '../domain';
+import { classLabel, compositeScore, isSaved } from '../domain';
+import { classStats } from '../analytics';
 import type { RosterStudent } from '../domain';
 import { useKinds, usePrefs, useRubric } from '../hooks';
 import { useLang } from '../lang';
 import { newId, useStore } from '../store';
 import { theme } from '../theme';
-import { Btn, Chip, Header, Icon, IconBtn, Sheet } from '../components/ui';
+import {
+  ActionBar,
+  Avatar,
+  Btn,
+  Card,
+  CircleBtn,
+  EmptyState,
+  Field,
+  Header,
+  PageTitle,
+  IconDisc,
+  ListRow,
+  Notice,
+  OptionRow,
+  Segmented,
+  Sheet,
+  Stats,
+} from '../components/ui';
+import { Text } from '../components/Type';
 import { ClassSheet } from '../components/ClassSheet';
+import { LevelMark } from '../components/Level';
 import { ExportSheet, useReportEnv } from '../components/ExportSheet';
 import { UnreadableFile, parseRosterBase64, planImport } from '../import/roster';
 import type { ParsedRoster } from '../import/roster';
@@ -62,6 +82,8 @@ export function ClassScreen({
     parsed: ParsedRoster;
     plan: ReturnType<typeof planImport>;
   } | null>(null);
+  const [options, setOptions] = useState(false);
+  const [picked, setPicked] = useState<'students' | 'waiting' | null>(null);
   const nameOf = (id: string) => data.students.find((s) => s.id === id)?.name ?? '—';
   const rosterIds = new Set(roster.map((st) => st.id));
   const keys = criteria.map((g) => g.key);
@@ -70,6 +92,12 @@ export function ClassScreen({
     .filter((s) => s.pages.length > 0 && !isSaved(s))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const inbox = (data.inbox ?? []).filter((i) => i.classId === classId);
+  const view = picked ?? (toScore.length > 0 ? 'waiting' : 'students');
+  const cls = classStats(
+    roster.map((st) => st.id),
+    data.submissions.filter((x) => rosterIds.has(x.studentId)),
+    keys,
+  );
 
   function openStudentForm(st?: RosterStudent) {
     setNewName(st?.name ?? '');
@@ -153,160 +181,207 @@ export function ClassScreen({
     Alert.alert(t('m.imp.doneTitle'), t('m.imp.doneBody', { n }));
   }
 
+  const addButtons = (
+    <View style={s.addRow}>
+      <Btn
+        flex
+        small
+        label={t('m.class.addStudent')}
+        icon="account-plus-outline"
+        kind="outline"
+        onPress={() => openStudentForm()}
+      />
+      <Btn
+        flex
+        small
+        label={t('m.ui.importShort')}
+        icon="file-import-outline"
+        kind="outline"
+        onPress={() => void pickRoster()}
+      />
+    </View>
+  );
+
   return (
     <View style={s.root}>
       <Header
-        title={klass ? t('common.class', { label: classLabel(klass) }) : ''}
-        subtitle={klass?.assignment}
         onBack={onBack}
         right={
-          <View style={{ flexDirection: 'row' }}>
-            <IconBtn
+          <>
+            <CircleBtn
               icon="file-export-outline"
               label={t('m.class.report')}
               onPress={() => setExporting(true)}
             />
-            <IconBtn
+            <CircleBtn
               icon="pencil-outline"
               label={t('m.class.edit')}
               onPress={() => setEditingClass(true)}
             />
-          </View>
+          </>
         }
       />
       <ScrollView contentContainerStyle={s.content}>
-        {data.sample ? (
-          <View style={s.demo}>
-            <Icon name="information-outline" size={18} color={theme.color.warning} />
-            <Text style={s.demoText}>{t('m.class.sampleBanner')}</Text>
-          </View>
-        ) : null}
+        <PageTitle
+          title={klass ? t('common.class', { label: classLabel(klass) }) : ''}
+          subtitle={klass?.assignment}
+        />
+        {data.sample ? <Notice text={t('m.class.sampleBanner')} /> : null}
 
-        <View style={s.captureCard}>
+        <Stats
+          items={[
+            { label: t('m.ui.statStudents'), value: String(roster.length) },
+            {
+              label: t('m.ui.statToMark'),
+              value: String(toScore.length),
+              ...(toScore.length ? { tone: 'warn' as const } : {}),
+            },
+            {
+              label: t('m.ui.statLevel'),
+              value: cls.overallMean === null ? '–' : cls.overallMean.toFixed(1),
+            },
+          ]}
+        />
+
+        {inbox.length > 0 && (
+          <Card flush>
+            <ListRow
+              leading={<IconDisc name="tray-full" />}
+              title={
+                inbox.length === 1 ? t('m.ui.inboxOne') : t('m.class.inbox', { n: inbox.length })
+              }
+              detail={t('m.class.inboxHint')}
+              chevron
+              onPress={onOpenInbox}
+            />
+          </Card>
+        )}
+
+        <Segmented
+          options={[
+            { id: 'waiting', label: t('m.ui.statToMark'), count: toScore.length },
+            { id: 'students', label: t('m.ui.statStudents'), count: roster.length },
+          ]}
+          value={view}
+          onChange={setPicked}
+        />
+
+        {view === 'waiting' ? (
+          toScore.length === 0 ? (
+            <EmptyState icon="check" title={t('m.ui.noWaiting')} />
+          ) : (
+            <Card flush>
+              {toScore.map((sub, i) => (
+                <ListRow
+                  key={sub.id}
+                  divider={i > 0}
+                  leading={<IconDisc name={kinds.icon(sub.kind)} tone="warn" />}
+                  title={nameOf(sub.studentId)}
+                  detail={`${kinds.label(sub.kind)} · ${t('sub.images', { n: sub.pages.length })} · ${shortDate(sub.createdAt)}`}
+                  chevron
+                  onPress={() => onOpenSubmission(sub.id)}
+                />
+              ))}
+            </Card>
+          )
+        ) : roster.length === 0 ? (
+          <EmptyState
+            icon="account-group-outline"
+            title={t('m.ui.noStudents')}
+            body={t('m.ui.noStudentsBody')}
+          >
+            {addButtons}
+          </EmptyState>
+        ) : (
+          <>
+            {addButtons}
+            <Card flush>
+              {roster.map((st, i) => {
+                const subs = data.submissions
+                  .filter((x) => x.studentId === st.id)
+                  .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+                const latest = subs[subs.length - 1];
+                const avg = latest ? compositeScore(latest.scores, keys) : null;
+                return (
+                  <View key={st.id} style={[s.studentRow, i > 0 && s.divider]}>
+                    <View style={{ flex: 1 }}>
+                      <ListRow
+                        leading={<Avatar name={st.name} />}
+                        title={st.name}
+                        detail={`${t('common.roll', { n: st.rollNo })} · ${
+                          subs.length === 0
+                            ? t('m.class.noWork')
+                            : subs.length === 1
+                              ? t('m.class.sub1', { n: 1 })
+                              : t('m.class.subs', { n: subs.length })
+                        }`}
+                        trailing={
+                          avg !== null ? (
+                            <View style={s.level}>
+                              <Text style={s.avg}>{avg.toFixed(1)}</Text>
+                              <LevelMark value={avg} />
+                            </View>
+                          ) : undefined
+                        }
+                        onPress={() => onOpenStudent(st.id)}
+                      />
+                    </View>
+                    <View style={{ paddingRight: 6 }}>
+                      <CircleBtn
+                        plain
+                        size={40}
+                        icon="dots-vertical"
+                        color={theme.color.textMuted}
+                        label={t('m.class.editStudent', { name: st.name })}
+                        onPress={() => openStudentForm(st)}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </Card>
+          </>
+        )}
+      </ScrollView>
+
+      <ActionBar>
+        <View style={s.captureRow}>
+          <CircleBtn
+            size={52}
+            icon="image-multiple-outline"
+            label={t('m.class.gallery')}
+            onPress={onGallery}
+          />
           <Btn
+            flex
             label={t('m.class.capture')}
             icon={prefs.captureMode === 'original' ? 'camera-burst' : 'scanner'}
             onPress={onCapture}
           />
-          <View style={s.modeRow}>
-            <Chip
-              label={t('m.cap.modeScan')}
-              icon="scanner"
-              selected={prefs.captureMode === 'scan'}
-              onPress={() => setPrefs({ captureMode: 'scan' })}
-            />
-            <Chip
-              label={t('m.cap.modeOriginal')}
-              icon="image-outline"
-              selected={prefs.captureMode === 'original'}
-              onPress={() => setPrefs({ captureMode: 'original' })}
-            />
-          </View>
-          <Text style={s.meta}>
-            {prefs.captureMode === 'scan' ? t('m.cap.modeScanHint') : t('m.cap.modeOriginalHint')}
-          </Text>
-          <Btn
-            label={t('m.class.gallery')}
-            icon="image-multiple-outline"
-            kind="outline"
-            onPress={onGallery}
+          <CircleBtn
+            size={52}
+            icon="tune-variant"
+            label={t('m.ui.captureOptions')}
+            onPress={() => setOptions(true)}
           />
         </View>
+      </ActionBar>
 
-        {inbox.length > 0 && (
-          <Pressable style={s.inbox} onPress={onOpenInbox} accessibilityRole="button">
-            <Icon name="tray-full" size={30} color={theme.color.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.name}>{t('m.class.inbox', { n: inbox.length })}</Text>
-              <Text style={s.meta}>{t('m.class.inboxHint')}</Text>
-            </View>
-            <Icon name="chevron-right" color={theme.color.primary} />
-          </Pressable>
-        )}
-
-        {toScore.length > 0 && (
-          <View style={s.card}>
-            <Text style={s.cardTitle}>{t('m.class.waiting')}</Text>
-            {toScore.map((sub) => (
-              <Pressable
-                key={sub.id}
-                style={s.row}
-                onPress={() => onOpenSubmission(sub.id)}
-                accessibilityRole="button"
-              >
-                <View style={[s.avatar, { backgroundColor: theme.color.warningBg }]}>
-                  <Icon name={kinds.icon(sub.kind)} size={20} color={theme.color.warning} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.name}>{nameOf(sub.studentId)}</Text>
-                  <Text style={s.meta}>
-                    {kinds.label(sub.kind)} · {t('sub.images', { n: sub.pages.length })} ·{' '}
-                    {shortDate(sub.createdAt)}
-                  </Text>
-                </View>
-                <Icon name="chevron-right" color={theme.color.textMuted} />
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        <View style={s.card}>
-          <Text style={s.cardTitle}>{t('cls.students')}</Text>
-          {roster.map((st) => {
-            const subs = data.submissions
-              .filter((x) => x.studentId === st.id)
-              .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-            const latest = subs[subs.length - 1];
-            const avg = latest ? compositeScore(latest.scores, keys) : null;
-            return (
-              <View key={st.id} style={s.row}>
-                <Pressable
-                  style={[s.row, { flex: 1 }]}
-                  onPress={() => onOpenStudent(st.id)}
-                  accessibilityRole="button"
-                >
-                  <View style={s.avatar}>
-                    <Text style={s.avatarText}>{initials(st.name)}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.name}>{st.name}</Text>
-                    <Text style={s.meta}>
-                      {t('common.roll', { n: st.rollNo })} ·{' '}
-                      {subs.length === 0
-                        ? t('m.class.noWork')
-                        : subs.length === 1
-                          ? t('m.class.sub1', { n: 1 })
-                          : t('m.class.subs', { n: subs.length })}
-                    </Text>
-                  </View>
-                  {avg !== null && <Text style={s.avg}>{avg.toFixed(1)}</Text>}
-                </Pressable>
-                <Pressable
-                  onPress={() => openStudentForm(st)}
-                  hitSlop={6}
-                  style={s.more}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('m.class.editStudent', { name: st.name })}
-                >
-                  <Icon name="pencil-outline" size={22} color={theme.color.textMuted} />
-                </Pressable>
-              </View>
-            );
-          })}
-          <Btn
-            label={t('m.class.addStudent')}
-            icon="account-plus-outline"
-            kind="ghost"
-            onPress={() => openStudentForm()}
+      <Sheet visible={options} onClose={() => setOptions(false)} title={t('m.ui.captureOptions')}>
+        {(['original', 'scan'] as const).map((mode) => (
+          <OptionRow
+            key={mode}
+            icon={mode === 'scan' ? 'scanner' : 'image-outline'}
+            label={t(mode === 'scan' ? 'm.cap.modeScan' : 'm.cap.modeOriginal')}
+            detail={t(mode === 'scan' ? 'm.cap.modeScanHint' : 'm.cap.modeOriginalHint')}
+            selected={prefs.captureMode === mode}
+            onPress={() => {
+              setPrefs({ captureMode: mode });
+              setOptions(false);
+            }}
           />
-          <Btn
-            label={t('m.imp.button')}
-            icon="file-import-outline"
-            kind="ghost"
-            onPress={() => void pickRoster()}
-          />
-        </View>
-      </ScrollView>
+        ))}
+      </Sheet>
 
       <ClassSheet
         visible={editingClass}
@@ -327,19 +402,16 @@ export function ClassScreen({
         onClose={() => setStudentForm(null)}
         title={studentForm?.id ? t('m.class.editStudentTitle') : t('m.class.addStudentTitle')}
       >
-        <TextInput
-          style={s.input}
+        <Field
+          label={t('m.class.namePh')}
           value={newName}
           onChangeText={setNewName}
-          placeholder={t('m.class.namePh')}
-          placeholderTextColor={theme.color.textMuted}
+          autoCapitalize="words"
         />
-        <TextInput
-          style={s.input}
+        <Field
+          label={t('m.class.rollPh')}
           value={newRoll}
           onChangeText={setNewRoll}
-          placeholder={t('m.class.rollPh')}
-          placeholderTextColor={theme.color.textMuted}
           keyboardType="number-pad"
         />
         <Btn
@@ -366,7 +438,7 @@ export function ClassScreen({
         {importing && (
           <>
             <Text style={s.meta}>{importing.file}</Text>
-            <Text style={s.cardTitle}>{t('m.imp.found', { n: importing.plan.add.length })}</Text>
+            <Text style={s.name}>{t('m.imp.found', { n: importing.plan.add.length })}</Text>
             {importing.plan.add.slice(0, 8).map((a) => (
               <View key={a.rollNo + a.name} style={s.previewRow}>
                 <Text style={s.previewRoll}>{a.rollNo}</Text>
@@ -401,64 +473,16 @@ export function ClassScreen({
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.xl * 2 },
-  demo: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-    backgroundColor: theme.color.warningBg,
-    borderRadius: theme.radius.sm,
-    padding: 10,
-  },
-  demoText: { flex: 1, fontSize: 13, color: theme.color.text },
-  captureCard: { gap: theme.space.sm },
-  modeRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  inbox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 68,
-    padding: theme.space.md,
-    backgroundColor: theme.color.primarySoft,
-    borderRadius: theme.radius.md,
-  },
-  card: {
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.space.md,
-    gap: 4,
-  },
-  cardTitle: {
-    fontSize: theme.font.title - 4,
-    fontWeight: '700',
-    color: theme.color.text,
-    marginBottom: 4,
-  },
-  input: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
-  },
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  more: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: theme.color.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontWeight: '700', color: theme.color.primary },
-  name: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.text },
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  avg: { fontSize: 18, fontWeight: '700', color: theme.color.primary },
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  content: { padding: theme.gutter, gap: 12, paddingBottom: theme.space.xl },
+  addRow: { flexDirection: 'row', gap: 10 },
+  studentRow: { flexDirection: 'row', alignItems: 'center' },
+  divider: { borderTopWidth: 1, borderTopColor: theme.color.border },
+  level: { alignItems: 'flex-end', gap: 4 },
+  avg: { fontSize: 17, fontWeight: '700' },
+  captureRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { fontSize: theme.font.body, fontWeight: '600' },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
   previewRow: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 36 },
-  previewRoll: { width: 40, fontWeight: '800', color: theme.color.primary, fontSize: 16 },
+  previewRoll: { width: 40, fontWeight: '700', color: theme.color.primary },
 });

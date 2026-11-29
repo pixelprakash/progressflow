@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { classLabel } from '../domain';
 import type { ClassRoom } from '../domain';
 import { useLang } from '../lang';
 import { newId, useStore } from '../store';
 import { theme } from '../theme';
-import { Btn, Chip, Sheet } from './ui';
+import { Btn, Chip, Field, Sheet } from './ui';
+import { Text } from './Type';
 
 const GRADES = Array.from({ length: 12 }, (_, i) => i + 1);
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -100,13 +101,11 @@ export function ClassSheet({
           <Chip key={x} label={x} selected={section === x} onPress={() => setSection(x)} />
         ))}
       </ScrollView>
-      <Text style={s.meta}>{t('m.home.assignment')}</Text>
-      <TextInput
-        style={s.input}
+      <Field
+        label={t('m.home.assignment')}
         value={assignment}
         onChangeText={setAssignment}
         placeholder={t('m.home.assignmentPh')}
-        placeholderTextColor={theme.color.textMuted}
       />
       <Btn
         label={
@@ -119,12 +118,7 @@ export function ClassSheet({
       />
       {editing && (
         <View>
-          <Btn
-            label={t('m.home.delete')}
-            icon="trash-can-outline"
-            kind="outline"
-            onPress={remove}
-          />
+          <Btn label={t('m.home.delete')} icon="trash-can-outline" kind="ghost" onPress={remove} />
         </View>
       )}
     </Sheet>
@@ -132,15 +126,5 @@ export function ClassSheet({
 }
 
 const s = StyleSheet.create({
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  input: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
-  },
+  meta: { fontSize: theme.font.support, fontWeight: '600', color: theme.color.textSoft },
 });

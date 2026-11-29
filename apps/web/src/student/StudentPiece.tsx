@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { levelLabel } from '@progressflow/shared';
 import type { PerformanceLevel } from '@progressflow/shared';
 import { LANGUAGE_NAMES } from '@progressflow/shared';
-import { fmt, kindText } from '../data';
+import { kindText } from '../data';
+import { LevelMark } from '../components/Level';
 import { useLang } from '../i18n';
 import { AnnotatedImage } from '../components/AnnotatedImage';
 import { Answers } from '../components/Answers';
@@ -31,9 +32,7 @@ export function StudentPiece() {
         <Link to="/student">← {t('sp.backHome')}</Link>
       </p>
       <h1>{kindText(t, piece.kind)}</h1>
-      <p className="muted">
-        {fmtDate(piece.createdAt)} · {t('common.average')} {fmt(piece.average)}
-      </p>
+      <p className="muted">{fmtDate(piece.createdAt)}</p>
 
       {page && (
         <>
@@ -67,26 +66,28 @@ export function StudentPiece() {
         const level = piece.scores[g.key] as PerformanceLevel | undefined;
         const mine = self?.scores[g.key] as PerformanceLevel | undefined;
         return (
-          <div key={g.key} className="card crit" style={{ borderLeftColor: g.color }}>
+          <div key={g.key} className="panel crit">
             <strong>{g.name}</strong>
             <div className="compare">
               {mine !== undefined && (
-                <span className="pill">
-                  {t('sp.you')}: {mine} · {levelLabel(lang, mine)}
+                <span className="level-line">
+                  <LevelMark value={mine} />
+                  {t('sp.you')}: {mine} {levelLabel(lang, mine)}
                 </span>
               )}
-              <span className="pill">
+              <span className="level-line">
+                <LevelMark value={level} />
                 {t('sp.teacher')}:{' '}
-                {level ? `${level} · ${levelLabel(lang, level)}` : t('common.notScored')}
+                {level ? `${level} ${levelLabel(lang, level)}` : t('common.notScored')}
               </span>
             </div>
-            {level && <p className="small">{g.levels[level]}</p>}
+            {level && <p>{g.levels[level]}</p>}
           </div>
         );
       })}
 
       {(piece.note || piece.voice || piece.attachments.length > 0) && (
-        <section className="card">
+        <section className="panel stacked">
           <h2>{t('sp.teacherFeedback')}</h2>
           {piece.note && (
             <>
@@ -98,7 +99,7 @@ export function StudentPiece() {
             <>
               <h3>{t('sp.voice')}</h3>
               <audio controls preload="none" src={`/v1/media/voice/${piece.voice.mediaId}`} />
-              <p className="muted small">{LANGUAGE_NAMES[piece.voice.language]}</p>
+              <p className="muted support">{LANGUAGE_NAMES[piece.voice.language]}</p>
             </>
           )}
           {piece.attachments.length > 0 && (
@@ -131,18 +132,18 @@ export function StudentPiece() {
         </section>
       )}
 
-      <section className="card">
+      <section className="panel stacked">
         <h2>{t('sp.myReview')}</h2>
         {self ? (
           <Answers kind="self" answers={self.answers} />
         ) : (
-          <Link className="btn-link" to={`/student/review/${piece.id}`}>
+          <Link className="button primary" to={`/student/review/${piece.id}`}>
             {t('sp.reviewNow')}
           </Link>
         )}
       </section>
 
-      <section className="card">
+      <section className="panel stacked">
         <h2>{t('sp.fromClassmates')}</h2>
         {piece.peers.length === 0 && <p className="muted">{t('sp.fromClassmatesNone')}</p>}
         {piece.peers.map((r) => (

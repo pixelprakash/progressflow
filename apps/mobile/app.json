@@ -19,7 +19,11 @@
     "android": {
       "package": "in.ac.iith.des.progressflow",
       "permissions": ["CAMERA", "RECORD_AUDIO"],
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1B2038"
+      }
     },
     "extra": {
       "apiBaseUrl": "http://localhost:4000"
@@ -64,6 +68,12 @@
           }
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    }
   }
 }

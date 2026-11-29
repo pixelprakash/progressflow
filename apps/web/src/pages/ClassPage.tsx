@@ -3,12 +3,14 @@ import type { ClassDetail } from '@progressflow/shared';
 import { api } from '../api';
 import { fmt, useApi } from '../data';
 import { useLang } from '../i18n';
-import { CriterionBars, Loading, Stat, SubmissionCard } from '../components/bits';
-import { GrowthChart, Sparkline } from '../components/GrowthChart';
+import { CriterionLevels, Facts, Loading, SubmissionCard } from '../components/bits';
+import { Growth, Sparkline } from '../components/Growth';
+import { useTeacher } from '../teacher';
 
 export function ClassPage() {
   const { id } = useParams();
   const { t } = useLang();
+  const { guides } = useTeacher();
   const { data, error, loading, reload } = useApi<ClassDetail>(`/v1/classes/${id}`);
   if (!data) return <Loading error={error} loading={loading} />;
   const { summary: c } = data;
@@ -28,24 +30,32 @@ export function ClassPage() {
       <h1>{t('common.class', { label: c.label })}</h1>
       <p className="muted">{c.assignment}</p>
 
-      <section className="stats">
-        <Stat label={t('ov.students')} value={c.studentCount} />
-        <Stat label={t('ov.submissions')} value={c.submissionCount} />
-        <Stat label={t('ov.toEvaluate')} value={c.waiting} />
-        <Stat label={t('ov.avgLevel')} value={fmt(c.average)} hint={t('common.of4')} />
-      </section>
+      <Facts
+        items={[
+          { label: t('ov.students'), value: c.studentCount },
+          { label: t('ov.submissions'), value: c.submissionCount },
+          { label: t('ov.toEvaluate'), value: c.waiting },
+          { label: `${t('ov.avgLevel')} (${t('common.of4')})`, value: fmt(c.average) },
+        ]}
+      />
 
-      <section className="card">
-        <h2>{t('cls.avgByCriterion')}</h2>
-        <CriterionBars scores={c.criterionAverages} />
-      </section>
-      <section className="card" style={{ marginTop: '1rem' }}>
-        <h2>{t('cls.trend')}</h2>
-        <GrowthChart points={data.trend} label={t('cls.trend')} />
-      </section>
+      <div className="two">
+        <section className="panel">
+          <h2>{t('cls.avgByCriterion')}</h2>
+          <CriterionLevels scores={c.criterionAverages} />
+        </section>
+        <section className="panel">
+          <h2>{t('cls.trend')}</h2>
+          {data.trend.length ? (
+            <Growth points={data.trend} guides={guides} numbers />
+          ) : (
+            <p className="muted">{t('ds.noMarks')}</p>
+          )}
+        </section>
+      </div>
 
       <h2>{t('cls.students')}</h2>
-      <div className="card table-wrap">
+      <div className="panel table-wrap" tabIndex={0} role="region" aria-label={t('cls.students')}>
         <table>
           <thead>
             <tr>
@@ -87,10 +97,10 @@ export function ClassPage() {
         </table>
       </div>
 
-      <section className="card printable" style={{ marginTop: '1.5rem' }}>
+      <section className="panel printable table-wrap">
         <div className="row between">
           <h2>{t('cls.codesTitle')}</h2>
-          <button className="ghost noprint" onClick={() => window.print()}>
+          <button className="secondary noprint" onClick={() => window.print()}>
             {t('cls.print')}
           </button>
         </div>
@@ -113,7 +123,7 @@ export function ClassPage() {
                   <code className="joincode">{s.joinCode}</code>
                 </td>
                 <td className="noprint">
-                  <button className="ghost" onClick={() => void newCode(s.id, s.name)}>
+                  <button className="secondary" onClick={() => void newCode(s.id, s.name)}>
                     {t('cls.newCode')}
                   </button>
                 </td>

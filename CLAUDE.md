@@ -26,6 +26,12 @@ MVP (Aug–Dec 2026). Scope and phases: [ROADMAP.md](ROADMAP.md).
 - Validate all request bodies with the zod schemas from `@progressflow/shared`.
 - Prisma schema and `packages/shared/src/entities.ts` must stay in step.
 
+## Design
+
+Read [docs/design-system.md](docs/design-system.md) before UI work. Colour, type and shape come
+from `packages/shared/src/design/tokens.ts` (`npm run tokens` after a change, then
+`npm run test:design`). No rank or percentile anywhere; never crop or stretch work in a detail view.
+
 ## Non-negotiables (from the research)
 
 - Offline-first. Never block the teacher on the network.
@@ -76,6 +82,8 @@ npm run dev:server            # :4000
 npm run dev:mobile
 npm run typecheck             # all workspaces
 npm run test:mobile           # roster import, analytics, report files, name matching
+npm run test:design           # contrast pairs, type floors, tokens.css up to date
+npm run test:web              # every web page renders
 npm run build:apk             # local Android APK (see docs/build-apk.md)
 npm run dev:db && npm run dev:server && npm run dev:web   # see docs/web-and-sync.md
 ```

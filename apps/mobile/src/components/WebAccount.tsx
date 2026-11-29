@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useAuth } from '../auth';
+import { LANGUAGE_LOCALES } from '@progressflow/shared';
 import type { TKey } from '@progressflow/shared';
 import { useLang } from '../lang';
 import { useSync } from '../sync';
 import { theme } from '../theme';
-import { Btn, Chip, Icon } from './ui';
+import { Btn, Card, Field, IconDisc, Segmented } from './ui';
+import { Text } from './Type';
 
 const DEFAULT_URL =
   (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ??
@@ -27,7 +29,7 @@ const KEYED = /^(m|login)\.[\w.]+$/;
 export function WebAccount() {
   const { current } = useAuth();
   const sync = useSync();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const say = (m: string) => (KEYED.test(m) ? t(m as TKey) : m);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [url, setUrl] = useState(DEFAULT_URL);
@@ -50,14 +52,15 @@ export function WebAccount() {
 
   if (sync.linked) {
     return (
-      <View style={s.box}>
+      <Card>
         <View style={s.head}>
-          <Icon name="laptop" size={22} color={theme.color.primary} />
+          <IconDisc name="laptop" size={40} />
           <Text style={s.title}>{t('m.web.title')}</Text>
         </View>
-        <Text style={s.line}>
-          {sync.accountName} · {sync.serverUrl}
-        </Text>
+        <View>
+          <Text style={s.line}>{t('m.ui.signedInAs', { name: sync.accountName ?? '' })}</Text>
+          <Text style={s.hint}>{(sync.serverUrl ?? '').replace(/^https?:\/\//, '')}</Text>
+        </View>
         <Text
           style={[
             s.line,
@@ -72,7 +75,14 @@ export function WebAccount() {
         {sync.message ? <Text style={s.hint}>{say(sync.message)}</Text> : null}
         {sync.lastSyncAt ? (
           <Text style={s.hint}>
-            {t('m.web.last', { t: new Date(sync.lastSyncAt).toLocaleString() })}
+            {t('m.web.last', {
+              t: new Date(sync.lastSyncAt).toLocaleString(LANGUAGE_LOCALES[lang], {
+                day: 'numeric',
+                month: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+              }),
+            })}
           </Text>
         ) : null}
         <Btn
@@ -82,57 +92,46 @@ export function WebAccount() {
           disabled={sync.status === 'syncing'}
         />
         <Btn label={t('m.web.unlink')} kind="ghost" onPress={() => void sync.unlink()} />
-      </View>
+      </Card>
     );
   }
 
   return (
-    <View style={s.box}>
+    <Card>
       <View style={s.head}>
-        <Icon name="laptop" size={22} color={theme.color.primary} />
+        <IconDisc name="laptop" size={40} />
         <Text style={s.title}>{t('m.web.title')}</Text>
       </View>
       <Text style={s.hint}>{t('m.web.intro')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip
-          label={t('m.web.have')}
-          selected={mode === 'login'}
-          onPress={() => setMode('login')}
-        />
-        <Chip
-          label={t('m.web.createOne')}
-          selected={mode === 'register'}
-          onPress={() => setMode('register')}
-        />
-      </View>
-      <TextInput
-        style={s.input}
+      <Segmented
+        options={[
+          { id: 'login', label: t('m.web.have') },
+          { id: 'register', label: t('m.web.createOne') },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      <Field
+        label={t('m.web.server')}
         value={url}
         onChangeText={setUrl}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        placeholder={t('m.web.server')}
-        placeholderTextColor={theme.color.textMuted}
-        accessibilityLabel={t('m.web.server')}
       />
-      <TextInput
-        style={s.input}
+      <Field
+        label={t('login.mobile')}
+        prefix="+91"
         value={mobile}
-        onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
+        onChangeText={(v) => setMobile(v.replace(/\D/g, '').slice(0, 10))}
         keyboardType="number-pad"
         placeholder={t('m.auth.mobilePh')}
-        placeholderTextColor={theme.color.textMuted}
-        accessibilityLabel={t('login.mobile')}
       />
-      <TextInput
-        style={s.input}
+      <Field
+        label={mode === 'register' ? t('m.web.pwNew') : t('m.web.pw')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
-        placeholder={mode === 'register' ? t('m.web.pwNew') : t('m.web.pw')}
-        placeholderTextColor={theme.color.textMuted}
-        accessibilityLabel={t('m.web.pw')}
       />
       {error ? <Text style={s.error}>{say(error)}</Text> : null}
       <Btn
@@ -141,30 +140,14 @@ export function WebAccount() {
         onPress={() => void connect()}
         disabled={busy}
       />
-    </View>
+    </Card>
   );
 }
 
 const s = StyleSheet.create({
-  box: {
-    gap: theme.space.sm,
-    padding: theme.space.md,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 18, fontWeight: '700', color: theme.color.text },
-  line: { fontSize: theme.font.body, color: theme.color.text },
-  hint: { fontSize: 13, color: theme.color.textMuted },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { flex: 1, fontSize: theme.font.body, fontWeight: '700' },
+  line: { fontSize: theme.font.body },
+  hint: { fontSize: theme.font.support, color: theme.color.textMuted },
   error: { color: theme.color.danger, fontWeight: '600' },
-  input: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
-  },
 });

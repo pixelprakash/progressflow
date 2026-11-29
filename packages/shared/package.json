@@ -15,7 +15,9 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx test/i18n.test.ts"
+    "test": "tsx test/i18n.test.ts",
+    "test:design": "tsx test/design.test.ts",
+    "tokens": "tsx scripts/tokens-css.ts"
   },
   "dependencies": {
     "zod": "^3.24.1"

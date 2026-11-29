@@ -1,7 +1,7 @@
 import type { CriterionGuide, TKey, Vars } from '@progressflow/shared';
 import { levelLabel } from '@progressflow/shared';
 import type { Language } from '@progressflow/shared';
-import { analyse, classStats, compare, levelOf, studentStats } from '../analytics';
+import { analyse, classStats, levelOf, studentStats } from '../analytics';
 import { classLabel, compositeScore, isSaved } from '../domain';
 import type { AppData, ClassRoom, RosterStudent } from '../domain';
 
@@ -192,7 +192,7 @@ export function classReport(data: AppData, klass: ClassRoom, env: ReportEnv): Re
       series: [
         {
           name: t('rep.classAverage'),
-          color: '#2E5AAC',
+          color: '#2340B0',
           values: keys.map((k) => round1(cls.criterionMean[k] ?? null)),
         },
       ],
@@ -234,7 +234,6 @@ export function studentReport(
     data.submissions.filter((s) => ids.has(s.studentId)),
     keys,
   );
-  const cmp = compare(stats, student.id, cls);
   const an = analyse(mine, keys);
   const nameOf = (k: string) => criteria.find((c) => c.key === k)?.name ?? k;
 
@@ -264,8 +263,6 @@ export function studentReport(
       );
     if (an.strongest) paragraphs.push(t('rep.strongest', { name: nameOf(an.strongest) }));
     if (an.weakest) paragraphs.push(t('rep.focus', { name: nameOf(an.weakest) }));
-    if (cmp.rank !== null && cmp.of > 1)
-      paragraphs.push(t('rep.rankLine', { rank: cmp.rank, of: cmp.of }));
   }
 
   const critTable: Section = {
@@ -301,7 +298,7 @@ export function studentReport(
             series: [
               {
                 name: student.name,
-                color: '#2E5AAC',
+                color: '#2340B0',
                 values: stats.criteria.map((c) => round1(c.mean)),
               },
               {
@@ -328,11 +325,6 @@ export function studentReport(
                 color: '#1A1A1A',
                 values: stats.overall.map((p) => round1(p.v)),
               },
-              ...stats.criteria.map((c, i) => ({
-                name: nameOf(c.key),
-                color: criteria[i]!.color,
-                values: stats.scored.map((s) => s.scores[c.key] ?? null),
-              })),
             ],
           },
         };

@@ -21,9 +21,9 @@ export function PeerList() {
       {data && data.length === 0 && <p>{t('rv.noPeerWork')}</p>}
       <section className="grid">
         {data?.map((c) => (
-          <Link key={c.id} to={`/student/peer/${c.id}`} className="card peer-card">
+          <Link key={c.id} to={`/student/peer/${c.id}`} className="panel peer-card">
             {c.pages[0] && <img src={`/v1/media/page/${c.pages[0].id}`} alt="" loading="lazy" />}
-            <span className="btn-link">{t('rv.review')}</span>
+            <span className="button primary">{t('rv.review')}</span>
           </Link>
         ))}
       </section>

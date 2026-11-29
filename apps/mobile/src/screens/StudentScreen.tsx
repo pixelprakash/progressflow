@@ -1,40 +1,44 @@
 import { useMemo, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { levelLabel } from '@progressflow/shared';
 import type { TKey } from '@progressflow/shared';
 import { analyse, byDate, classStats, compare, levelOf, studentStats } from '../analytics';
-import { compositeScore, isSaved } from '../domain';
+import { classLabel, compositeScore, isSaved } from '../domain';
 import { useKinds, useRubric } from '../hooks';
 import { useLang } from '../lang';
 import { useStore } from '../store';
 import { theme } from '../theme';
-import { KindBar } from '../components/KindBar';
-import { CompareBars, Heatmap, Radar, Ring, TrendChart } from '../components/charts';
+import { KindPicker } from '../components/KindBar';
+import { CompareBars, Heatmap, Radar, TrendChart } from '../components/charts';
+import { Growth } from '../components/Growth';
+import { LevelMark } from '../components/Level';
 import { ExportSheet, useReportEnv } from '../components/ExportSheet';
-import { Header, Icon, IconBtn } from '../components/ui';
+import {
+  Badge,
+  Card,
+  CircleBtn,
+  EmptyState,
+  Header,
+  PageTitle,
+  Icon,
+  SectionHeader,
+  Segmented,
+  Stats,
+} from '../components/ui';
+import { Text } from '../components/Type';
 import { studentReport } from '../reports/model';
 
 type Tab = 'progress' | 'compare' | 'holistic' | 'analysis';
-const TABS: { id: Tab; icon: string; label: TKey; hint: TKey }[] = [
-  { id: 'progress', icon: 'chart-line', label: 'm.stu.tab.progress', hint: 'm.stu.hint.progress' },
+const TABS: { id: Tab; label: TKey; hint: TKey }[] = [
+  { id: 'progress', label: 'm.stu.tab.progress', hint: 'm.stu.hint.progress' },
   {
     id: 'compare',
-    icon: 'compare-horizontal',
     label: 'm.stu.tab.compare',
     hint: 'm.stu.hint.compare',
   },
-  { id: 'holistic', icon: 'radar', label: 'm.stu.tab.holistic', hint: 'm.stu.hint.holistic' },
+  { id: 'holistic', label: 'm.stu.tab.holistic', hint: 'm.stu.hint.holistic' },
   {
     id: 'analysis',
-    icon: 'chart-box-outline',
     label: 'm.stu.tab.analysis',
     hint: 'm.stu.hint.analysis',
   },
@@ -69,7 +73,6 @@ export function StudentScreen({
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('progress');
   const [filter, setFilter] = useState('');
-  const [hidden, setHidden] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
   const student = data.students.find((x) => x.id === studentId);
   const klass = data.classes.find((c) => c.id === student?.classId);
@@ -94,63 +97,39 @@ export function StudentScreen({
 
   const cmp = compare(stats, studentId, cls);
   const an = analyse(shown, keys);
-  const chartW = width - theme.space.md * 4;
+  const chartW = width - theme.gutter * 2 - theme.space.md * 2 - 2;
   const nameOf = (k: string) => criteria.find((c) => c.key === k)?.name ?? k;
   const band = (v: number | null) => (v === null ? '–' : levelLabel(lang, levelOf(v)));
   const bandLabels = [1, 2, 3, 4].map((l) => levelLabel(lang, l));
 
-  const Empty = () => <Text style={s.meta}>{t('m.stu.noScored')}</Text>;
-
   const progress = (
     <>
-      <View style={s.kpis}>
-        <Ring value={stats.latest} size={112} caption={t('m.stu.latest')} />
-        <View style={s.kpiGrid}>
-          <Kpi
-            label={t('m.stu.first')}
-            value={stats.first === null ? '–' : stats.first.toFixed(1)}
-          />
-          <Kpi
-            label={t('m.stu.change')}
-            value={stats.change === null ? '–' : `${arrow(stats.change)} ${signed(stats.change)}`}
-            color={arrowColor(stats.change)}
-          />
-          <Kpi label={t('m.stu.assessed')} value={String(stats.scored.length)} />
-          <Kpi label={t('m.stu.level')} value={band(stats.latest)} small />
-        </View>
-      </View>
-      <Text style={s.sub}>{t('m.stu.showLines')}</Text>
-      <View style={s.legend}>
-        {criteria.map((g) => {
-          const off = hidden.includes(g.key);
-          return (
-            <Pressable
-              key={g.key}
-              onPress={() => setHidden((h) => (off ? h.filter((x) => x !== g.key) : [...h, g.key]))}
-              style={[s.legendItem, off && { opacity: 0.4 }]}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: !off }}
-              accessibilityLabel={g.name}
-            >
-              <Icon name={g.icon} size={18} color={g.color} />
-              <Text style={s.legendText}>{g.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
       <TrendChart
         width={chartW}
         bandLabels={bandLabels}
         series={[
-          ...stats.criteria
-            .filter((c) => !hidden.includes(c.key))
-            .map((c) => ({
-              key: c.key,
-              color: criteria.find((g) => g.key === c.key)?.color ?? theme.color.primary,
-              points: c.series,
-            })),
-          { key: 'overall', color: theme.color.text, heavy: true, points: stats.overall },
+          { key: 'overall', color: theme.color.primary, heavy: true, points: stats.overall },
         ]}
+      />
+      <Text style={s.sub}>{t('rep.byCriterion')}</Text>
+      <Text style={s.meta}>{t('ds.growthHelp')}</Text>
+      <Growth
+        rows={stats.criteria.flatMap((c) => {
+          if (!c.series.length) return [];
+          const first = band(c.first);
+          const last = band(c.last);
+          return [
+            {
+              key: c.key,
+              name: nameOf(c.key),
+              values: stats.scored.map((x) => x.scores[c.key] ?? null),
+              change: first === last ? last : `${first} → ${last}`,
+              spoken: `${nameOf(c.key)}. ${c.series
+                .map((pt) => `${shortDate(new Date(pt.t).toISOString())}: ${band(pt.v)}`)
+                .join('; ')}`,
+            },
+          ];
+        })}
       />
       <Text style={s.sub}>{t('m.stu.each')}</Text>
       {[...stats.scored].reverse().map((sub) => {
@@ -185,10 +164,6 @@ export function StudentScreen({
       <>
         <View style={s.kpiGrid}>
           <Kpi
-            label={t('m.stu.cmp.rank')}
-            value={cmp.rank === null ? '–' : t('m.stu.cmp.of', { rank: cmp.rank, of: cmp.of })}
-          />
-          <Kpi
             label={t('m.stu.cmp.diff')}
             value={
               cmp.overallDiff === null
@@ -198,9 +173,6 @@ export function StudentScreen({
             color={arrowColor(cmp.overallDiff)}
           />
         </View>
-        {cmp.percentile !== null && (
-          <Text style={s.summary}>{t('m.stu.cmp.percentile', { n: cmp.percentile })}</Text>
-        )}
         <CompareBars
           width={chartW}
           studentLabel={student.name}
@@ -208,7 +180,7 @@ export function StudentScreen({
           rows={cmp.rows.map((r) => ({
             key: r.key,
             label: nameOf(r.key),
-            color: criteria.find((g) => g.key === r.key)?.color ?? theme.color.primary,
+            color: theme.color.primary,
             student: r.student,
             klass: r.klass,
           }))}
@@ -272,8 +244,9 @@ export function StudentScreen({
         const g = criteria.find((x) => x.key === c.key);
         return (
           <View key={c.key} style={s.critRow}>
-            <Icon name={g?.icon ?? 'circle-outline'} color={g?.color} />
+            <Icon name={g?.icon ?? 'circle-outline'} color={theme.color.primary} />
             <Text style={[s.eachTitle, { flex: 1 }]}>{nameOf(c.key)}</Text>
+            <LevelMark value={c.mean} />
             <Text style={s.chip}>{band(c.mean)}</Text>
             <Text style={s.eachVal}>{c.mean === null ? '–' : c.mean.toFixed(1)}</Text>
           </View>
@@ -286,7 +259,7 @@ export function StudentScreen({
     <>
       <Text style={s.sub}>{t('m.stu.an.heat')}</Text>
       <Heatmap
-        rows={criteria.map((g) => ({ key: g.key, label: g.name, color: g.color }))}
+        rows={criteria.map((g) => ({ key: g.key, label: g.name, color: theme.color.primary }))}
         cols={an.kinds.map((k) => ({ key: k, label: kinds.label(k) }))}
         values={an.matrix}
       />
@@ -335,14 +308,15 @@ export function StudentScreen({
     </>
   );
 
+  const current = TABS.find((x) => x.id === tab)!;
+  const latest = stats.latest;
+
   return (
     <View style={s.root}>
       <Header
-        title={student.name}
-        subtitle={`${t('common.roll', { n: student.rollNo })} · ${t('m.class.subs', { n: all.length })}`}
         onBack={onBack}
         right={
-          <IconBtn
+          <CircleBtn
             icon="file-export-outline"
             label={t('m.stu.report')}
             onPress={() => setExporting(true)}
@@ -350,40 +324,74 @@ export function StudentScreen({
         }
       />
       <ScrollView contentContainerStyle={s.content}>
-        <KindBar all selected={filter} onSelect={setFilter} padded={false} />
+        <PageTitle
+          title={student.name}
+          subtitle={`${klass ? `${t('common.class', { label: classLabel(klass) })} · ` : ''}${t('common.roll', { n: student.rollNo })}`}
+        />
+        <KindPicker all selected={filter} onSelect={setFilter} />
 
-        <View style={s.tabs}>
-          {TABS.map((x) => (
-            <Pressable
-              key={x.id}
-              style={[s.tab, tab === x.id && s.tabOn]}
-              onPress={() => setTab(x.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === x.id }}
-            >
-              <Icon name={x.icon} size={22} color={tab === x.id ? '#fff' : theme.color.primary} />
-              <Text style={[s.tabText, tab === x.id && { color: '#fff' }]}>{t(x.label)}</Text>
-            </Pressable>
-          ))}
+        {stats.scored.length === 0 ? (
+          <Card>
+            <EmptyState icon="chart-line" title={t('m.stu.noScored')} />
+          </Card>
+        ) : (
+          <>
+            <Card>
+              <Text style={s.meta}>{t('m.ui.latestLevel')}</Text>
+              <View style={s.hero}>
+                <Text style={s.heroLevel}>{band(latest)}</Text>
+                <View style={{ transform: [{ scale: 1.6 }], transformOrigin: 'right center' }}>
+                  <LevelMark value={latest} />
+                </View>
+              </View>
+            </Card>
+            <Stats
+              items={[
+                {
+                  label: t('m.stu.first'),
+                  value: stats.first === null ? '–' : stats.first.toFixed(1),
+                },
+                {
+                  label: t('m.stu.latest'),
+                  value: latest === null ? '–' : latest.toFixed(1),
+                },
+                {
+                  label: t('m.stu.change'),
+                  value:
+                    stats.change === null ? '–' : `${arrow(stats.change)} ${signed(stats.change)}`,
+                  ...(stats.change !== null && Math.abs(stats.change) > 0.05
+                    ? { tone: stats.change > 0 ? ('ok' as const) : ('danger' as const) }
+                    : {}),
+                },
+              ]}
+            />
+
+            <Segmented
+              options={TABS.map((x) => ({ id: x.id, label: t(x.label) }))}
+              value={tab}
+              onChange={setTab}
+              grid
+            />
+
+            <Card>
+              <Text style={s.meta}>{t(current.hint)}</Text>
+              {tab === 'progress'
+                ? progress
+                : tab === 'compare'
+                  ? comparison
+                  : tab === 'holistic'
+                    ? holistic
+                    : analysis}
+            </Card>
+          </>
+        )}
+
+        <View style={{ marginTop: theme.space.sm }}>
+          <SectionHeader
+            title={t('stu.portfolio')}
+            action={<Badge label={t('m.ui.piecesAssessed', { n: stats.scored.length })} />}
+          />
         </View>
-
-        <View style={s.card}>
-          <Text style={s.title}>{t(TABS.find((x) => x.id === tab)!.label)}</Text>
-          <Text style={s.meta}>{t(TABS.find((x) => x.id === tab)!.hint)}</Text>
-          {stats.scored.length === 0 ? (
-            <Empty />
-          ) : tab === 'progress' ? (
-            progress
-          ) : tab === 'compare' ? (
-            comparison
-          ) : tab === 'holistic' ? (
-            holistic
-          ) : (
-            analysis
-          )}
-        </View>
-
-        <Text style={s.title}>{t('stu.portfolio')}</Text>
         <View style={s.grid}>
           {[...shown].reverse().map((sub) => {
             const avg = compositeScore(sub.scores, keys);
@@ -391,20 +399,22 @@ export function StudentScreen({
             return (
               <Pressable
                 key={sub.id}
-                style={s.tile}
+                style={({ pressed }) => [s.tile, pressed && { opacity: 0.75 }]}
                 onPress={() => onOpen(sub.id)}
                 accessibilityRole="button"
               >
                 {p ? (
                   <Image source={{ uri: p.uri }} style={s.img} resizeMode="cover" />
                 ) : (
-                  <View style={[s.img, { alignItems: 'center', justifyContent: 'center' }]}>
+                  <View style={[s.img, s.imgEmpty]}>
                     <Icon name={kinds.icon(sub.kind)} size={36} color={theme.color.textMuted} />
                   </View>
                 )}
-                <View style={{ padding: 8, gap: 2 }}>
-                  <Text style={s.tileTitle}>{kinds.label(sub.kind)}</Text>
-                  <Text style={s.meta}>
+                <View style={s.tileBody}>
+                  <Text style={s.tileTitle} numberOfLines={1}>
+                    {kinds.label(sub.kind)}
+                  </Text>
+                  <Text style={s.meta} numberOfLines={1}>
                     {shortDate(sub.createdAt)}
                     {avg !== null ? ` · ${avg.toFixed(1)}` : ` · ${t('common.notScored')}`}
                     {isSaved(sub) ? ' ✓' : ''}
@@ -441,7 +451,7 @@ function Kpi({
     <View style={s.kpi}>
       <Text style={s.kpiLabel}>{label}</Text>
       <Text
-        style={[s.kpiValue, small && { fontSize: 16 }, color ? { color } : null]}
+        style={[s.kpiValue, small && { fontSize: theme.font.body }, color ? { color } : null]}
         numberOfLines={1}
       >
         {value}
@@ -460,44 +470,20 @@ function Callout({ icon, color, text }: { icon: string; color: string; text: str
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  content: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.xl * 2 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: {
-    width: '48.5%',
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    borderRadius: theme.radius.md,
-    borderWidth: 1.5,
-    borderColor: theme.color.primary,
-    backgroundColor: '#fff',
-  },
-  tabOn: { backgroundColor: theme.color.primary },
-  tabText: { flex: 1, fontSize: 14, fontWeight: '700', color: theme.color.primary },
-  card: {
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.space.md,
-    gap: theme.space.sm,
-  },
-  title: { fontSize: 18, fontWeight: '700', color: theme.color.text },
-  sub: { fontSize: 14, fontWeight: '700', color: theme.color.text, marginTop: 8 },
-  summary: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.primary },
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  kpis: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  content: { padding: theme.gutter, gap: 12, paddingBottom: theme.space.xl * 2 },
+  sub: { fontSize: theme.font.small, fontWeight: '700', color: theme.color.text, marginTop: 8 },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
   kpiGrid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   kpi: {
     flexGrow: 1,
     flexBasis: '45%',
-    backgroundColor: '#fff',
+    backgroundColor: theme.color.canvas,
     borderRadius: theme.radius.sm,
     padding: 10,
     gap: 2,
   },
-  kpiLabel: { fontSize: 12, color: theme.color.textMuted, fontWeight: '600' },
+  kpiLabel: { fontSize: theme.font.small, color: theme.color.textMuted, fontWeight: '600' },
   kpiValue: { fontSize: 22, fontWeight: '800', color: theme.color.text },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   legendItem: {
@@ -506,10 +492,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     minHeight: 36,
     paddingHorizontal: 10,
-    backgroundColor: '#fff',
+    backgroundColor: theme.color.canvas,
     borderRadius: 18,
   },
-  legendText: { fontSize: 13, color: theme.color.text, fontWeight: '600' },
+  legendText: { fontSize: theme.font.support, color: theme.color.text, fontWeight: '600' },
   swatch: { width: 18, height: 10, borderRadius: 3 },
   eachRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   eachTitle: { fontSize: 15, fontWeight: '600', color: theme.color.text },
@@ -520,11 +506,11 @@ const s = StyleSheet.create({
     minWidth: 34,
     textAlign: 'right',
   },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#fff', overflow: 'hidden' },
+  track: { height: 8, borderRadius: 4, backgroundColor: theme.color.sunken, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4, backgroundColor: theme.color.primary },
   critRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   chip: {
-    fontSize: 12,
+    fontSize: theme.font.small,
     fontWeight: '700',
     color: theme.color.primary,
     backgroundColor: theme.color.primarySoft,
@@ -534,9 +520,9 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   callout: {
-    fontSize: 14,
+    fontSize: theme.font.small,
     color: theme.color.text,
-    backgroundColor: '#fff',
+    backgroundColor: theme.color.canvas,
     borderLeftWidth: 4,
     borderRadius: 6,
     padding: 10,
@@ -546,19 +532,25 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: theme.color.canvas,
     borderRadius: 8,
     padding: 10,
   },
-  calloutText: { flex: 1, fontSize: 14, color: theme.color.text },
-  delta: { fontSize: 14, fontWeight: '800', minWidth: 62, textAlign: 'right' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
+  calloutText: { flex: 1, fontSize: theme.font.small, color: theme.color.text },
+  delta: { fontSize: theme.font.small, fontWeight: '800', minWidth: 62, textAlign: 'right' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   tile: {
-    width: '48%',
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
+    width: '48.2%',
+    backgroundColor: theme.color.bg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.color.border,
     overflow: 'hidden',
   },
-  img: { width: '100%', height: 130, backgroundColor: theme.color.border },
+  img: { width: '100%', height: 168, backgroundColor: theme.color.sunken },
+  imgEmpty: { height: 96, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { fontSize: 15, fontWeight: '700', color: theme.color.text },
+  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heroLevel: { flex: 1, fontSize: 28, fontWeight: '700' },
+  tileBody: { padding: 10 },
 });

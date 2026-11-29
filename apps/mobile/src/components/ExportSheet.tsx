@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { LANGUAGE_NAMES } from '@progressflow/shared';
 import type { TKey } from '@progressflow/shared';
 import { useAuth } from '../auth';
@@ -9,7 +9,8 @@ import { theme } from '../theme';
 import { exportReport } from '../reports/share';
 import type { ReportDoc, ReportEnv } from '../reports/model';
 import type { ReportFormat } from '../reports/render';
-import { Btn, Icon, Sheet } from './ui';
+import { Btn, OptionRow, Sheet } from './ui';
+import { Text } from './Type';
 
 const FORMATS: { id: ReportFormat; icon: string; name: TKey; hint: TKey }[] = [
   { id: 'pdf', icon: 'file-pdf-box', name: 'rep.fmt.pdf', hint: 'rep.fmt.pdfHint' },
@@ -75,27 +76,14 @@ export function ExportSheet({
     <Sheet visible={visible} onClose={onClose} title={title}>
       <Text style={s.meta}>{t('rep.chooseFormat')}</Text>
       {FORMATS.map((f) => (
-        <Pressable
+        <OptionRow
           key={f.id}
-          style={[s.row, format === f.id && s.rowOn]}
+          icon={f.icon}
+          label={t(f.name)}
+          detail={t(f.hint)}
+          selected={format === f.id}
           onPress={() => setFormat(f.id)}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: format === f.id }}
-        >
-          <Icon
-            name={f.icon}
-            size={30}
-            color={format === f.id ? theme.color.primary : theme.color.textMuted}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={s.name}>{t(f.name)}</Text>
-            <Text style={s.meta}>{t(f.hint)}</Text>
-          </View>
-          <Icon
-            name={format === f.id ? 'radiobox-marked' : 'radiobox-blank'}
-            color={theme.color.primary}
-          />
-        </Pressable>
+        />
       ))}
       <Text style={s.meta}>{t('rep.inLanguage', { lang: LANGUAGE_NAMES[lang] })}</Text>
       <Btn
@@ -109,17 +97,5 @@ export function ExportSheet({
 }
 
 const s = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space.md,
-    minHeight: 64,
-    padding: theme.space.sm,
-    borderRadius: theme.radius.md,
-    borderWidth: 1.5,
-    borderColor: theme.color.border,
-  },
-  rowOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primarySoft },
-  name: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.text },
-  meta: { fontSize: 13, color: theme.color.textMuted },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
 });

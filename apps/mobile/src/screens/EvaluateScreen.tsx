@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Image,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import type { AnnotationTool, Language, PerformanceLevel } from '@progressflow/shared';
-import { compositeScore, isSaved } from '../domain';
+import { isSaved } from '../domain';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { levelLabel } from '@progressflow/shared';
 import type { TKey } from '@progressflow/shared';
@@ -29,8 +18,21 @@ import { newId, persistMedia, useStore } from '../store';
 import { theme } from '../theme';
 import { AnnotationCanvas } from '../components/AnnotationCanvas';
 import { HintDiagram } from '../components/HintDiagram';
-import { Btn, Chip, Header, Icon, IconBtn, Sheet } from '../components/ui';
-import { KindBar } from '../components/KindBar';
+import {
+  ActionBar,
+  Badge,
+  Btn,
+  Card,
+  CircleBtn,
+  Field,
+  Header,
+  Icon,
+  IconBtn,
+  Segmented,
+  Sheet,
+} from '../components/ui';
+import { Text } from '../components/Type';
+import { KindPicker } from '../components/KindBar';
 import { useRubric } from '../hooks';
 import { pickFromGallery, scanPages } from '../capture/scan';
 import { analyseCapture } from '../capture/quality';
@@ -58,10 +60,13 @@ const fmt = (ms: number) =>
 export function EvaluateScreen({
   submissionId,
   onBack,
+  onNext,
   onStudent,
 }: {
   submissionId: string;
   onBack: () => void;
+  /** Open the next piece in this class that still needs marking. */
+  onNext: (id: string) => void;
   onStudent: (id: string) => void;
 }) {
   const { data, updateSubmission, completeSubmission, deleteSubmission } = useStore();
@@ -85,6 +90,7 @@ export function EvaluateScreen({
   const [playing, setPlaying] = useState(false);
   const [linkSheet, setLinkSheet] = useState(false);
   const [noteSheet, setNoteSheet] = useState(false);
+  const [pageSheet, setPageSheet] = useState(false);
   const [draftA, setDraftA] = useState('');
   const [draftB, setDraftB] = useState('');
   const rec = useRef<Audio.Recording | null>(null);
@@ -109,14 +115,30 @@ export function EvaluateScreen({
   const page = sub.pages[Math.min(pageIdx, sub.pages.length - 1)];
   const strokes = page ? (sub.strokes[page.id] ?? []) : [];
   const keys = guides.map((g) => g.key);
-  const avg = compositeScore(sub.scores, keys);
   const scored = keys.filter((k) => sub.scores[k] !== undefined).length;
   const saved = isSaved(sub);
+
+  // The next piece to mark in this class: roll-number order, carrying on from this student.
+  const rollOf = (id: string) => {
+    const st = data.students.find((x) => x.id === id);
+    return st?.classId === student.classId ? parseInt(st.rollNo, 10) || 0 : null;
+  };
+  const waitingInClass = data.submissions
+    .filter(
+      (x) => x.id !== sub.id && x.pages.length > 0 && !isSaved(x) && rollOf(x.studentId) !== null,
+    )
+    .sort(
+      (a, b) =>
+        rollOf(a.studentId)! - rollOf(b.studentId)! || a.createdAt.localeCompare(b.createdAt),
+    );
+  const nextUp =
+    waitingInClass.find((x) => rollOf(x.studentId)! >= rollOf(sub.studentId)!) ?? waitingInClass[0];
 
   function save() {
     const done = () => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       completeSubmission(sub!.id);
+      if (nextUp) onNext(nextUp.id);
     };
     if (scored < guides.length) {
       Alert.alert(t('m.ev.unmarkedTitle', { n: guides.length - scored }), t('m.ev.unmarkedBody'), [
@@ -276,6 +298,12 @@ export function EvaluateScreen({
     setDraftA('');
   }
 
+  const status = saved
+    ? t('m.ev.savedAt', { time: timeOf(sub.completedAt ?? sub.updatedAt) })
+    : sub.completedAt
+      ? t('m.ev.changed')
+      : t('m.ev.notSaved');
+
   return (
     <View style={s.root}>
       <Header
@@ -283,114 +311,107 @@ export function EvaluateScreen({
         subtitle={`${t('common.roll', { n: student.rollNo })} · ${shortDate(sub.createdAt)}`}
         onBack={onBack}
         right={
-          <View style={{ flexDirection: 'row' }}>
-            <IconBtn
-              icon="chart-line"
-              label={t('m.ev.progress')}
-              onPress={() => onStudent(student.id)}
-            />
-            <IconBtn
-              icon="trash-can-outline"
-              label={t('m.ev.delete')}
-              color={theme.color.danger}
-              onPress={remove}
-            />
-          </View>
+          <CircleBtn
+            icon="chart-line"
+            label={t('m.ev.progress')}
+            onPress={() => onStudent(student.id)}
+          />
         }
       />
       <ScrollView
         scrollEnabled={!drawing}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: theme.space.xl * 4 }}
+        stickyHeaderIndices={[1]}
+        contentContainerStyle={{ paddingBottom: theme.space.lg }}
       >
-        <View style={{ paddingVertical: theme.space.md }}>
-          <KindBar selected={sub.kind} onSelect={(k) => edit((x) => ({ ...x, kind: k }))} />
-        </View>
-
-        {page ? (
-          <AnnotationCanvas
-            uri={page.uri}
-            imageWidth={page.width}
-            imageHeight={page.height}
-            height={340}
-            strokes={strokes}
-            visible={showMarks}
-            drawing={drawing && showMarks}
-            tool={tool}
-            color={color}
-            onAdd={(st) =>
-              edit((x) => ({
-                ...x,
-                strokes: { ...x.strokes, [page.id]: [...(x.strokes[page.id] ?? []), st] },
-              }))
-            }
-          />
-        ) : (
-          <View style={s.noPhoto}>
-            <Icon name="image-off-outline" size={36} color={theme.color.textMuted} />
-            <Text style={s.meta}>{t('sub.noPhoto')}</Text>
-          </View>
-        )}
-
-        <View style={s.pagesRow}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, alignItems: 'center' }}
-          >
-            {sub.pages.map((p, i) => (
-              <Pressable
-                key={p.id}
-                onPress={() => setPageIdx(i)}
-                style={[s.thumb, i === pageIdx && s.thumbSel]}
-                accessibilityLabel={t('m.ev.imageN', { n: i + 1 })}
-              >
-                <Image source={{ uri: p.uri }} style={{ flex: 1 }} />
-              </Pressable>
-            ))}
-            <IconBtn
-              icon="camera-plus-outline"
-              label={t('m.ev.scan')}
-              onPress={() => void scanPages().then(addPages)}
+        {/* The child's work, whole and untinted. Tools sit under it, never on it. */}
+        <View style={s.artBlock}>
+          {page ? (
+            <AnnotationCanvas
+              uri={page.uri}
+              imageWidth={page.width}
+              imageHeight={page.height}
+              height={320}
+              strokes={strokes}
+              visible={showMarks}
+              drawing={drawing && showMarks}
+              tool={tool}
+              color={color}
+              onAdd={(st) =>
+                edit((x) => ({
+                  ...x,
+                  strokes: { ...x.strokes, [page.id]: [...(x.strokes[page.id] ?? []), st] },
+                }))
+              }
             />
-            <IconBtn
-              icon="image-plus"
-              label={t('m.ev.galleryBtn')}
-              onPress={() => void pickFromGallery().then(addPages)}
-            />
-          </ScrollView>
-        </View>
-
-        {page && (
-          <View style={s.markBar}>
-            <View style={s.markTop}>
-              <Icon
-                name={showMarks ? 'eye-outline' : 'eye-off-outline'}
-                color={theme.color.primary}
-              />
-              <Text style={s.markLabel}>{showMarks ? 'Markup shown' : 'Markup hidden'}</Text>
-              <Switch
-                value={showMarks}
-                onValueChange={(v) => {
-                  setShowMarks(v);
-                  if (!v) setDrawing(false);
-                }}
-                trackColor={{ true: theme.color.primary, false: theme.color.border }}
-                accessibilityLabel={t('m.ev.toggle')}
-              />
-              <View style={{ flex: 1 }} />
-              <Chip
-                label={drawing ? t('m.ev.done') : t('m.ev.markUp')}
-                icon={drawing ? 'check' : 'draw'}
-                selected={drawing}
-                onPress={() => {
-                  if (showMarks) setDrawing((d) => !d);
-                  else Alert.alert(t('sub.markHidden'), t('m.ev.markHiddenBody'));
-                }}
+          ) : (
+            <View style={s.noPhoto}>
+              <Icon name="image-off-outline" size={24} color={theme.color.textMuted} />
+              <Text style={[s.meta, { flex: 1 }]}>{t('sub.noPhoto')}</Text>
+              <CircleBtn
+                icon="image-plus"
+                label={t('m.ui.addPage')}
+                onPress={() => setPageSheet(true)}
               />
             </View>
-            {drawing && (
-              <View style={s.tools}>
+          )}
+
+          {sub.pages.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.thumbs}
+            >
+              {sub.pages.map((p, i) => (
+                <Pressable
+                  key={p.id}
+                  onPress={() => setPageIdx(i)}
+                  style={[s.thumb, i === pageIdx && s.thumbSel]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: i === pageIdx }}
+                  accessibilityLabel={t('m.ev.imageN', { n: i + 1 })}
+                >
+                  <Image source={{ uri: p.uri }} style={{ flex: 1 }} />
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+
+          {page ? (
+            <View style={s.toolbar}>
+              <>
+                <Btn
+                  small
+                  kind={drawing ? 'primary' : 'tonal'}
+                  label={drawing ? t('m.ev.done') : t('m.ev.markUp')}
+                  icon={drawing ? 'check' : 'draw'}
+                  onPress={() => {
+                    if (showMarks) setDrawing((d) => !d);
+                    else Alert.alert(t('sub.markHidden'), t('m.ev.markHiddenBody'));
+                  }}
+                />
+                <CircleBtn
+                  icon={showMarks ? 'eye-outline' : 'eye-off-outline'}
+                  label={t(showMarks ? 'm.ui.hideMarks' : 'm.ui.showMarks')}
+                  onPress={() => {
+                    if (showMarks) setDrawing(false);
+                    setShowMarks((v) => !v);
+                  }}
+                />
+                {!showMarks && <Badge tone="warn" label={t('sub.markHidden')} />}
+              </>
+              <View style={{ flex: 1 }} />
+              <CircleBtn
+                icon="image-plus"
+                label={t('m.ui.addPage')}
+                onPress={() => setPageSheet(true)}
+              />
+            </View>
+          ) : null}
+
+          {drawing && (
+            <View style={s.tools}>
+              <View style={s.toolRow}>
                 {TOOLS.map((tl) => (
                   <IconBtn
                     key={tl.tool}
@@ -400,6 +421,24 @@ export function EvaluateScreen({
                     onPress={() => setTool(tl.tool)}
                   />
                 ))}
+              </View>
+              <View style={s.toolRow}>
+                <View style={s.colors}>
+                  {COLORS.map((c) => (
+                    <Pressable
+                      key={c}
+                      onPress={() => setColor(c)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: c === color }}
+                      accessibilityLabel={t('m.ev.colour', { c })}
+                      style={[s.dotRing, c === color && s.dotRingSel]}
+                    >
+                      <View style={[s.dot, { backgroundColor: c }]} />
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ flex: 1 }} />
                 <IconBtn
                   icon="undo"
                   label={t('m.ev.undo')}
@@ -420,44 +459,26 @@ export function EvaluateScreen({
                     page && edit((x) => ({ ...x, strokes: { ...x.strokes, [page.id]: [] } }))
                   }
                 />
-                <View style={s.colors}>
-                  {COLORS.map((c) => (
-                    <Pressable
-                      key={c}
-                      onPress={() => setColor(c)}
-                      accessibilityLabel={t('m.ev.colour', { c })}
-                      style={[s.dot, { backgroundColor: c }, c === color && s.dotSel]}
-                    />
-                  ))}
-                </View>
               </View>
-            )}
-          </View>
-        )}
+            </View>
+          )}
+        </View>
 
+        {/* Stays at the top while the teacher scrolls through the criteria. */}
         <View style={s.tabs}>
-          <Chip
-            label={t('sub.rubric')}
-            icon="clipboard-list-outline"
-            selected={tab === 'rubric'}
-            onPress={() => setTab('rubric')}
-          />
-          <Chip
-            label={t('m.ev.tabFeedback')}
-            icon="message-text-outline"
-            selected={tab === 'feedback'}
-            onPress={() => setTab('feedback')}
+          <Segmented
+            options={[
+              { id: 'rubric', label: t('sub.rubric') },
+              { id: 'feedback', label: t('m.ev.tabFeedback') },
+            ]}
+            value={tab}
+            onChange={setTab}
           />
         </View>
 
         {tab === 'rubric' ? (
           <View style={s.pad}>
-            <Text style={s.meta}>
-              {avg !== null
-                ? t('m.ev.scoredAvg', { n: scored, m: guides.length, avg: avg.toFixed(1) })
-                : t('m.ev.scored', { n: scored, m: guides.length })}
-              . {t('m.ev.hintTip')}
-            </Text>
+            <KindPicker selected={sub.kind} onSelect={(k) => edit((x) => ({ ...x, kind: k }))} />
             {guides.map((g) => {
               const level = sub.scores[g.key];
               const prev = previous.find((p) => p.scores[g.key] !== undefined);
@@ -465,63 +486,58 @@ export function EvaluateScreen({
               const delta =
                 level !== undefined && prevLevel !== undefined ? level - prevLevel : null;
               return (
-                <View key={g.key} style={s.card}>
+                <Card key={g.key}>
                   <View style={s.cardHead}>
-                    <View style={[s.badge, { backgroundColor: g.color }]}>
-                      <Icon name={g.icon} color="#fff" size={26} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.cardTitle}>{g.name}</Text>
-                      <Text style={s.meta}>{g.tagline}</Text>
-                    </View>
-                    <IconBtn
+                    <Text style={s.cardTitle}>{g.name}</Text>
+                    <CircleBtn
+                      plain
+                      size={40}
                       icon="lightbulb-on-outline"
-                      label={t('rv.hint')}
+                      color={theme.color.primary}
+                      label={`${t('rv.hint')}: ${g.name}`}
                       onPress={() => setHint(g)}
-                      color={g.color}
                     />
                   </View>
                   <View style={s.levels}>
-                    {LEVELS.map((l) => (
-                      <Pressable
-                        key={l}
-                        onPress={() => setScore(g.key, l)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${g.name} ${levelLabel(uiLang, l)}`}
-                        accessibilityState={{ selected: level === l }}
-                        style={[
-                          s.level,
-                          level === l && { backgroundColor: g.color, borderColor: g.color },
-                        ]}
-                      >
-                        <Text style={[s.levelNum, level === l && { color: '#fff' }]}>{l}</Text>
-                        <Text
-                          style={[s.levelLabel, level === l && { color: '#fff' }]}
-                          numberOfLines={1}
+                    {LEVELS.map((l) => {
+                      const on = level === l;
+                      // Steps below the chosen one are tinted, like the level mark.
+                      const under = level !== undefined && l < level;
+                      return (
+                        <Pressable
+                          key={l}
+                          onPress={() => setScore(g.key, l)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${g.name} ${levelLabel(uiLang, l)}`}
+                          accessibilityState={{ selected: on }}
+                          style={({ pressed }) => [
+                            s.level,
+                            l > 1 && s.levelEdge,
+                            under && s.levelUnder,
+                            on && s.levelOn,
+                            pressed && { opacity: 0.7 },
+                          ]}
                         >
-                          {levelLabel(uiLang, l)}
-                        </Text>
-                      </Pressable>
-                    ))}
+                          <Text style={[s.levelNum, on && { color: '#fff' }]}>{l}</Text>
+                          <Text
+                            style={[s.levelLabel, on && { color: '#fff' }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.85}
+                          >
+                            {levelLabel(uiLang, l)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                  <Text style={s.descriptor}>
-                    {level ? g.levels[level] : t('m.ev.notScoredYet')}
+                  <Text style={level ? s.descriptor : s.meta}>
+                    {level ? g.levels[level] : g.tagline}
                   </Text>
                   {delta !== null && prev && (
-                    <Text
-                      style={[
-                        s.delta,
-                        {
-                          color:
-                            delta > 0
-                              ? theme.color.success
-                              : delta < 0
-                                ? theme.color.danger
-                                : theme.color.textMuted,
-                        },
-                      ]}
-                    >
-                      {t('m.ev.since', {
+                    <Badge
+                      tone={delta > 0 ? 'ok' : delta < 0 ? 'danger' : 'neutral'}
+                      label={t('m.ev.since', {
                         delta:
                           delta > 0
                             ? `▲ +${delta}`
@@ -530,33 +546,29 @@ export function EvaluateScreen({
                               : `● ${t('m.ev.same')}`,
                         date: shortDate(prev.createdAt),
                       })}
-                    </Text>
+                    />
                   )}
-                </View>
+                </Card>
               );
             })}
           </View>
         ) : (
           <View style={s.pad}>
-            <View style={s.card}>
+            <Card>
               <Text style={s.cardTitle}>{t('sub.voice')}</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {LANGS.map((l) => (
-                  <Chip
-                    key={l.code}
-                    label={l.label}
-                    selected={(sub.voice?.language ?? lang) === l.code}
-                    onPress={() => {
-                      setLang(l.code);
-                      if (sub.voice)
-                        edit((x) => ({
-                          ...x,
-                          voice: x.voice ? { ...x.voice, language: l.code } : null,
-                        }));
-                    }}
-                  />
-                ))}
-              </View>
+              <Text style={s.meta}>{t('m.ui.voiceLangShort')}</Text>
+              <Segmented
+                options={LANGS.map((l) => ({ id: l.code, label: l.label }))}
+                value={sub.voice?.language ?? lang}
+                onChange={(code) => {
+                  setLang(code);
+                  if (sub.voice)
+                    edit((x) => ({
+                      ...x,
+                      voice: x.voice ? { ...x.voice, language: code } : null,
+                    }));
+                }}
+              />
               {recording ? (
                 <Btn
                   label={t('m.ev.stop', { t: fmt(elapsed) })}
@@ -566,36 +578,35 @@ export function EvaluateScreen({
                 />
               ) : sub.voice ? (
                 <View style={{ gap: 8 }}>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Btn
-                      label={
-                        playing
-                          ? t('m.ev.stop', { t: fmt(sub.voice.durationMs) })
-                          : t('m.ev.play', { t: fmt(sub.voice.durationMs) })
-                      }
-                      icon={playing ? 'stop' : 'play'}
-                      onPress={() => void togglePlay()}
-                      flex
-                    />
-                    <Btn
-                      label={t('m.ev.rerecord')}
-                      icon="microphone"
-                      kind="outline"
-                      onPress={() => void startRec()}
-                      flex
-                    />
-                  </View>
-                  <Pressable onPress={() => edit((x) => ({ ...x, voice: null }))} hitSlop={8}>
-                    <Text style={s.link}>{t('m.ev.deleteVoice')}</Text>
-                  </Pressable>
+                  <Btn
+                    label={
+                      playing
+                        ? t('m.ev.stop', { t: fmt(sub.voice.durationMs) })
+                        : t('m.ev.play', { t: fmt(sub.voice.durationMs) })
+                    }
+                    icon={playing ? 'stop' : 'play'}
+                    onPress={() => void togglePlay()}
+                  />
+                  <Btn
+                    label={t('m.ev.rerecord')}
+                    icon="microphone"
+                    kind="outline"
+                    onPress={() => void startRec()}
+                  />
+                  <Btn
+                    small
+                    kind="ghost"
+                    label={t('m.ev.deleteVoice')}
+                    onPress={() => edit((x) => ({ ...x, voice: null }))}
+                  />
                 </View>
               ) : (
                 <Btn label={t('m.ev.record')} icon="microphone" onPress={() => void startRec()} />
               )}
               <Text style={s.meta}>{t('m.ev.voiceSaved')}</Text>
-            </View>
+            </Card>
 
-            <View style={s.card}>
+            <Card>
               <Text style={s.cardTitle}>{t('m.ev.attachTitle')}</Text>
               <View style={s.attachBtns}>
                 <IconBtn
@@ -632,16 +643,7 @@ export function EvaluateScreen({
                   {a.kind === 'image' && a.uri ? (
                     <Image source={{ uri: a.uri }} style={s.attThumb} />
                   ) : (
-                    <View
-                      style={[
-                        s.attThumb,
-                        {
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: theme.color.primarySoft,
-                        },
-                      ]}
-                    >
+                    <View style={[s.attThumb, s.attIcon]}>
                       <Icon
                         name={
                           a.kind === 'link'
@@ -669,7 +671,9 @@ export function EvaluateScreen({
                       {a.url ?? a.text ?? a.kind}
                     </Text>
                   </Pressable>
-                  <IconBtn
+                  <CircleBtn
+                    plain
+                    size={40}
                     icon="close"
                     label={t('m.ev.remove')}
                     onPress={() =>
@@ -681,48 +685,79 @@ export function EvaluateScreen({
                   />
                 </View>
               ))}
-            </View>
+            </Card>
 
-            <View style={s.card}>
-              <Text style={s.cardTitle}>{t('m.ev.yourNotes')}</Text>
-              <TextInput
-                style={s.input}
+            <Card>
+              <Field
+                label={t('m.ev.yourNotes')}
                 multiline
                 value={sub.note}
                 onChangeText={(text) => edit((x) => ({ ...x, note: text }))}
                 placeholder={t('m.ev.notesPh')}
-                placeholderTextColor={theme.color.textMuted}
-                textAlignVertical="top"
               />
-            </View>
+            </Card>
           </View>
         )}
+
+        {/* Away from the thumb's resting place, so it is never pressed by accident. */}
+        <Pressable onPress={remove} style={s.deleteRow} accessibilityRole="button">
+          <Icon name="trash-can-outline" size={18} color={theme.color.danger} />
+          <Text style={s.deleteText}>{t('m.ui.deletePiece')}</Text>
+        </Pressable>
       </ScrollView>
 
-      <View style={[s.saveBar, { paddingBottom: theme.space.md + insets.bottom }]}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={s.statusRow}>
-            <Icon
-              name={saved ? 'check-circle' : 'circle-edit-outline'}
-              size={20}
-              color={saved ? theme.color.success : theme.color.warning}
-            />
-            <Text style={[s.status, { color: saved ? theme.color.success : theme.color.warning }]}>
-              {saved
-                ? t('m.ev.savedAt', { time: timeOf(sub.completedAt ?? sub.updatedAt) })
-                : sub.completedAt
-                  ? t('m.ev.changed')
-                  : t('m.ev.notSaved')}
-            </Text>
-          </View>
-          <Text style={s.meta}>{t('m.ev.scored', { n: scored, m: guides.length })}</Text>
+      <ActionBar>
+        <View
+          style={s.steps}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {guides.map((g) => (
+            <View key={g.key} style={[s.step, sub.scores[g.key] !== undefined && s.stepOn]} />
+          ))}
+        </View>
+        <View style={s.statusRow}>
+          <Icon
+            name={saved ? 'check-circle' : 'circle-edit-outline'}
+            size={18}
+            color={saved ? theme.color.success : theme.color.warning}
+          />
+          <Text style={[s.status, { color: saved ? theme.color.success : theme.color.warning }]}>
+            {status}
+          </Text>
+          <Text style={s.progressText}>{t('m.ui.marked', { n: scored, m: guides.length })}</Text>
         </View>
         {saved ? (
           <Btn label={t('m.ev.savedBtn')} icon="check" kind="outline" onPress={onBack} />
         ) : (
-          <Btn label={t('m.ev.saveBtn')} icon="content-save-outline" onPress={save} />
+          <Btn
+            label={t(nextUp ? 'm.ev.saveNext' : 'm.ev.saveBtn')}
+            icon={nextUp ? 'arrow-right' : 'check'}
+            trailingIcon={!!nextUp}
+            onPress={save}
+          />
         )}
-      </View>
+      </ActionBar>
+
+      <Sheet visible={pageSheet} onClose={() => setPageSheet(false)} title={t('m.ui.addPage')}>
+        <Btn
+          label={t('m.ev.scan')}
+          icon="camera-plus-outline"
+          onPress={() => {
+            setPageSheet(false);
+            void scanPages().then(addPages);
+          }}
+        />
+        <Btn
+          label={t('m.ev.galleryBtn')}
+          icon="image-multiple-outline"
+          kind="outline"
+          onPress={() => {
+            setPageSheet(false);
+            void pickFromGallery().then(addPages);
+          }}
+        />
+      </Sheet>
 
       <Sheet visible={!!hint} onClose={() => setHint(null)} title={hint?.name ?? ''}>
         {hint && (
@@ -732,7 +767,7 @@ export function EvaluateScreen({
             {hint.lookFor.length > 0 && <Text style={s.sheetH}>{t('m.ev.lookFor')}</Text>}
             {hint.lookFor.map((l) => (
               <View key={l.title} style={{ flexDirection: 'row', gap: 10 }}>
-                <Icon name="eye-outline" color={hint.color} size={20} />
+                <Icon name="eye-outline" color={theme.color.primary} size={20} />
                 <Text style={s.descriptor}>
                   <Text style={{ fontWeight: '700' }}>{l.title}. </Text>
                   {l.text}
@@ -748,7 +783,7 @@ export function EvaluateScreen({
             <Text style={s.sheetH}>{t('m.ev.levelsLook')}</Text>
             {LEVELS.map((l) => (
               <View key={l} style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={[s.lvBadge, { backgroundColor: hint.color }]}>
+                <View style={[s.lvBadge, { backgroundColor: theme.color.primary }]}>
                   <Text style={s.lvBadgeText}>{l}</Text>
                 </View>
                 <Text style={[s.descriptor, { flex: 1 }]}>
@@ -763,19 +798,11 @@ export function EvaluateScreen({
       </Sheet>
 
       <Sheet visible={linkSheet} onClose={() => setLinkSheet(false)} title={t('m.ev.addLink')}>
-        <TextInput
-          style={s.inputLine}
-          value={draftA}
-          onChangeText={setDraftA}
-          placeholder={t('m.ev.titlePh')}
-          placeholderTextColor={theme.color.textMuted}
-        />
-        <TextInput
-          style={s.inputLine}
+        <Field label={t('m.ev.titlePh')} value={draftA} onChangeText={setDraftA} />
+        <Field
           value={draftB}
           onChangeText={setDraftB}
           placeholder="https://…"
-          placeholderTextColor={theme.color.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -789,15 +816,7 @@ export function EvaluateScreen({
       </Sheet>
 
       <Sheet visible={noteSheet} onClose={() => setNoteSheet(false)} title={t('m.ev.addNote')}>
-        <TextInput
-          style={[s.input, { minHeight: 140 }]}
-          multiline
-          value={draftA}
-          onChangeText={setDraftA}
-          placeholder={t('m.ev.notePh')}
-          placeholderTextColor={theme.color.textMuted}
-          textAlignVertical="top"
-        />
+        <Field multiline value={draftA} onChangeText={setDraftA} placeholder={t('m.ev.notePh')} />
         <Btn
           label={t('m.ev.addNoteBtn')}
           icon="note-plus-outline"
@@ -810,121 +829,106 @@ export function EvaluateScreen({
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.color.bg },
-  saveBar: {
+  root: { flex: 1, backgroundColor: theme.color.canvas },
+  artBlock: {
+    backgroundColor: theme.color.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.color.border,
+  },
+  noPhoto: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.space.md,
-    paddingHorizontal: theme.space.md,
-    paddingTop: theme.space.sm,
-    backgroundColor: '#fff',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.color.border,
+    gap: 12,
+    paddingHorizontal: theme.gutter,
+    paddingVertical: 10,
   },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  status: { fontSize: 15, fontWeight: '700' },
-  noPhoto: {
-    height: 160,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: theme.color.surface,
-  },
-  pagesRow: { paddingHorizontal: theme.space.md, paddingVertical: theme.space.sm },
+  thumbs: { gap: 8, paddingHorizontal: theme.gutter, paddingTop: 10 },
   thumb: {
     width: 52,
     height: 64,
-    borderRadius: 6,
+    borderRadius: 8,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: 'transparent',
-    backgroundColor: '#ccc',
+    backgroundColor: theme.color.sunken,
   },
   thumbSel: { borderColor: theme.color.primary },
-  markBar: {
-    marginHorizontal: theme.space.md,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.space.sm,
-    gap: 4,
-  },
-  markTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  markLabel: { fontSize: 14, fontWeight: '600', color: theme.color.text },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  colors: { flexDirection: 'row', gap: 10, paddingHorizontal: 8 },
-  dot: { width: 32, height: 32, borderRadius: 16, borderWidth: 3, borderColor: '#fff' },
-  dotSel: { borderColor: theme.color.text },
-  tabs: { flexDirection: 'row', gap: 8, padding: theme.space.md },
-  pad: { paddingHorizontal: theme.space.md, gap: theme.space.md },
-  card: {
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.space.md,
-    gap: theme.space.sm,
-  },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  toolbar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: theme.gutter,
+    paddingVertical: 10,
   },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: theme.color.text },
-  meta: { fontSize: 13, color: theme.color.textMuted },
-  levels: { flexDirection: 'row', gap: 8 },
-  level: {
-    flex: 1,
-    minHeight: theme.tapTarget + 4,
-    borderRadius: theme.radius.md,
+  tools: { paddingHorizontal: theme.gutter, paddingBottom: 10, gap: 6 },
+  toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  colors: { flexDirection: 'row', gap: 12 },
+  dotRing: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 2,
-    borderColor: theme.color.border,
-    backgroundColor: '#fff',
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  levelNum: { fontSize: 22, fontWeight: '800', color: theme.color.text },
-  levelLabel: { fontSize: 11, color: theme.color.textMuted },
-  descriptor: { fontSize: 15, color: theme.color.text, lineHeight: 21 },
-  delta: { fontSize: 13, fontWeight: '700' },
-  link: { color: theme.color.danger, fontWeight: '600' },
-  attachBtns: { flexDirection: 'row', justifyContent: 'space-around' },
+  dotRingSel: { borderColor: theme.color.text },
+  dot: { width: 26, height: 26, borderRadius: 13 },
+  tabs: {
+    backgroundColor: theme.color.canvas,
+    paddingHorizontal: theme.gutter,
+    paddingVertical: 10,
+  },
+  pad: { paddingHorizontal: theme.gutter, gap: 12 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { flex: 1, fontSize: 18, fontWeight: '700' },
+  meta: { fontSize: theme.font.support, color: theme.color.textMuted },
+  levels: {
+    flexDirection: 'row',
+    borderRadius: theme.radius.md,
+    borderWidth: 1.5,
+    borderColor: theme.color.control,
+    overflow: 'hidden',
+  },
+  level: { flex: 1, minHeight: 62, alignItems: 'center', justifyContent: 'center' },
+  levelEdge: { borderLeftWidth: 1, borderLeftColor: theme.color.control },
+  levelUnder: { backgroundColor: theme.color.primarySoft },
+  levelOn: { backgroundColor: theme.color.primary },
+  levelNum: { fontSize: 20, lineHeight: 24, fontWeight: '700' },
+  levelLabel: { fontSize: theme.font.small, color: theme.color.textSoft, paddingHorizontal: 2 },
+  descriptor: { fontSize: theme.font.support, color: theme.color.text, lineHeight: 22 },
+  attachBtns: { flexDirection: 'row', justifyContent: 'space-between' },
   attRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
-  attThumb: { width: 48, height: 48, borderRadius: 8 },
-  name: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.text },
-  input: {
-    minHeight: 96,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    padding: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
+  attThumb: { width: 48, height: 48, borderRadius: 10 },
+  attIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.color.primarySoft,
   },
-  inputLine: {
-    minHeight: 52,
-    backgroundColor: '#fff',
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    paddingHorizontal: 12,
-    fontSize: theme.font.body,
-    color: theme.color.text,
+  name: { fontSize: theme.font.body, fontWeight: '600' },
+  deleteRow: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    marginTop: 12,
   },
-  sheetH: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.color.textMuted,
-    textTransform: 'uppercase',
-    marginTop: 4,
-  },
+  deleteText: { fontSize: theme.font.support, fontWeight: '600', color: theme.color.danger },
+  steps: { flexDirection: 'row', gap: 4 },
+  step: { flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.color.sunken },
+  stepOn: { backgroundColor: theme.color.primary },
+  progressText: { fontSize: theme.font.small, fontWeight: '600' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  status: { flex: 1, fontSize: theme.font.small, fontWeight: '600' },
+  sheetH: { fontSize: theme.font.support, fontWeight: '700', marginTop: 6 },
   lvBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lvBadgeText: { color: '#fff', fontWeight: '800' },
+  lvBadgeText: { color: '#fff', fontWeight: '700' },
 });
