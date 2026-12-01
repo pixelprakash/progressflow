@@ -1,0 +1,112 @@
+/* The same families as ProgressFlow v2 on the phone, served by the app itself: no font CDN, and
+   each script's files are fetched only when that script is on screen. */
+@font-face {
+  font-family: 'PF Manrope';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'PF Manrope';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'PF Manrope';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'PF Manrope';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'PF Manrope';
+  font-weight: 800;
+  font-display: swap;
+  src: url('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'PF Devanagari';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf')
+    format('truetype');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'PF Devanagari';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf')
+    format('truetype');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'PF Devanagari';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf')
+    format('truetype');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'PF Devanagari';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-devanagari/700Bold/NotoSansDevanagari_700Bold.ttf')
+    format('truetype');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'PF Devanagari';
+  font-weight: 800;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-devanagari/800ExtraBold/NotoSansDevanagari_800ExtraBold.ttf')
+    format('truetype');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+25CC, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: 'PF Telugu';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-telugu/400Regular/NotoSansTelugu_400Regular.ttf')
+    format('truetype');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'PF Telugu';
+  font-weight: 500;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-telugu/500Medium/NotoSansTelugu_500Medium.ttf')
+    format('truetype');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'PF Telugu';
+  font-weight: 600;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-telugu/600SemiBold/NotoSansTelugu_600SemiBold.ttf')
+    format('truetype');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'PF Telugu';
+  font-weight: 700;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-telugu/700Bold/NotoSansTelugu_700Bold.ttf')
+    format('truetype');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'PF Telugu';
+  font-weight: 800;
+  font-display: swap;
+  src: url('@expo-google-fonts/noto-sans-telugu/800ExtraBold/NotoSansTelugu_800ExtraBold.ttf')
+    format('truetype');
+  unicode-range: U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+200C-200D, U+25CC;
+}

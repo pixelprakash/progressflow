@@ -3,6 +3,7 @@ import { Image, PanResponder, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { useLang } from '../lang';
 import Svg, { Ellipse, Line, Polygon, Polyline } from 'react-native-svg';
+import { theme } from '../theme';
 import type { AnnotationStroke, AnnotationTool } from '@progressflow/shared';
 
 /**
@@ -101,7 +102,7 @@ export function AnnotationCanvas({
       : null;
 
   return (
-    <View style={{ height, backgroundColor: '#1d1d1d' }} onLayout={onLayout}>
+    <View style={{ height, backgroundColor: theme.color.paper }} onLayout={onLayout}>
       <Image
         source={{ uri }}
         style={{ width: '100%', height: '100%' }}

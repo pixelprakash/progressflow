@@ -35,7 +35,7 @@ export function Icon({
 
 // ---- buttons ------------------------------------------------------------------
 
-type BtnKind = 'primary' | 'outline' | 'ghost' | 'danger' | 'tonal';
+type BtnKind = 'primary' | 'outline' | 'ghost' | 'danger' | 'tonal' | 'ink' | 'link';
 
 export function Btn({
   label,
@@ -59,9 +59,9 @@ export function Btn({
 }) {
   const fg = disabled
     ? theme.color.textMuted
-    : kind === 'primary' || kind === 'danger'
+    : kind === 'primary' || kind === 'danger' || kind === 'ink'
       ? theme.color.onPrimary
-      : kind === 'ghost' || kind === 'tonal'
+      : kind === 'ghost' || kind === 'link'
         ? theme.color.primary
         : theme.color.text;
   const glyph = icon ? <Icon name={icon} color={fg} size={small ? 18 : 20} /> : null;
@@ -77,8 +77,10 @@ export function Btn({
         small && s.btnSmall,
         kind === 'primary' && { backgroundColor: theme.color.action },
         kind === 'danger' && { backgroundColor: theme.color.danger },
-        kind === 'tonal' && { backgroundColor: theme.color.primarySoft },
+        kind === 'tonal' && { backgroundColor: theme.color.paper },
+        kind === 'ink' && { backgroundColor: theme.color.ink },
         kind === 'outline' && s.btnOutline,
+        kind === 'link' && s.btnOutlineAction,
         flex && { flex: 1 },
         disabled && kind !== 'ghost' && { backgroundColor: theme.color.sunken, borderWidth: 0 },
         pressed && { opacity: 0.78, transform: [{ scale: 0.985 }] },
@@ -123,7 +125,7 @@ export function CircleBtn({
       onPress={onPress}
       hitSlop={size < 48 ? (48 - size) / 2 : 0}
       style={({ pressed }) => [
-        { width: size, height: size, borderRadius: size / 2 },
+        { width: size, height: size, borderRadius: theme.radius.md },
         s.circle,
         !plain && s.circleFilled,
         active && { backgroundColor: theme.color.action, borderColor: theme.color.action },
@@ -302,7 +304,7 @@ export function OptionRow({
       style={({ pressed }) => [s.option, selected && s.optionOn, pressed && { opacity: 0.75 }]}
     >
       {icon ? (
-        <Icon name={icon} size={24} color={selected ? theme.color.primary : theme.color.textSoft} />
+        <Icon name={icon} size={24} color={selected ? theme.color.ink : theme.color.textSoft} />
       ) : null}
       <View style={{ flex: 1 }}>
         <Text style={s.rowTitle}>{label}</Text>
@@ -311,7 +313,7 @@ export function OptionRow({
       <Icon
         name={selected ? 'check-circle' : 'circle-outline'}
         size={22}
-        color={selected ? theme.color.primary : theme.color.control}
+        color={selected ? theme.color.ink : theme.color.control}
       />
     </Pressable>
   );
@@ -414,7 +416,7 @@ export function IconDisc({
 
 export type Tone = 'primary' | 'ok' | 'warn' | 'danger' | 'neutral';
 const TONES: Record<Tone, { bg: string; fg: string }> = {
-  primary: { bg: theme.color.primarySoft, fg: theme.color.primary },
+  primary: { bg: theme.color.paper, fg: theme.color.ink },
   ok: { bg: theme.color.successBg, fg: theme.color.success },
   warn: { bg: theme.color.warningBg, fg: theme.color.warning },
   danger: { bg: theme.color.dangerBg, fg: theme.color.danger },
@@ -639,38 +641,96 @@ export function ActionBar({ children, safe = true }: { children: ReactNode; safe
   );
 }
 
-export function TabBar<T extends string>({
-  tabs,
+/** Home and Profile, with the camera raised between them like a payment app's scan button. */
+export function BottomNav({
+  value,
+  onChange,
+  onScan,
+}: {
+  value: 'home' | 'profile';
+  onChange: (id: 'home' | 'profile') => void;
+  onScan: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { t } = useLang();
+  const item = (id: 'home' | 'profile', label: string, icon: string, iconOn: string) => {
+    const on = id === value;
+    return (
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        onPress={() => onChange(id)}
+        style={s.navItem}
+      >
+        <View style={s.navIcon}>
+          <Icon
+            name={on ? iconOn : icon}
+            size={26}
+            color={on ? theme.color.primary : theme.color.textMuted}
+          />
+        </View>
+        <Text style={[s.navText, on && s.navTextOn]} numberOfLines={1}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={[s.nav, { paddingBottom: 8 + insets.bottom }]} accessibilityRole="tablist">
+      {item('home', t('m.v2.home'), 'home-outline', 'home')}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('m.v2.scan')}
+        onPress={onScan}
+        style={({ pressed }) => [s.navItem, pressed && { opacity: 0.8 }]}
+      >
+        <View style={s.navScanRing}>
+          <View style={s.navScan}>
+            <Icon name="camera-outline" size={28} color={theme.color.onPrimary} />
+          </View>
+        </View>
+        <Text style={[s.navText, s.navTextScan]} numberOfLines={1}>
+          {t('m.v2.scan')}
+        </Text>
+      </Pressable>
+      {item('profile', t('m.v2.profile'), 'account-outline', 'account')}
+    </View>
+  );
+}
+
+/** The thick paper line between the parts of a screen. */
+export function Band() {
+  return <View style={s.band} />;
+}
+
+/** List or grid, remembered on this phone. */
+export function ViewToggle({
   value,
   onChange,
 }: {
-  tabs: { id: T; label: string; icon: string; iconOn: string }[];
-  value: T;
-  onChange: (id: T) => void;
+  value: 'list' | 'grid';
+  onChange: (v: 'list' | 'grid') => void;
 }) {
-  const insets = useSafeAreaInsets();
+  const { t } = useLang();
   return (
-    <View style={[s.tabBar, { paddingBottom: 8 + insets.bottom }]} accessibilityRole="tablist">
-      {tabs.map((tab) => {
-        const on = tab.id === value;
+    <View style={s.toggle} accessibilityRole="tablist">
+      {(['list', 'grid'] as const).map((v) => {
+        const on = v === value;
         return (
           <Pressable
-            key={tab.id}
+            key={v}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(tab.id)}
-            style={s.tab}
+            onPress={() => onChange(v)}
+            hitSlop={4}
+            style={[s.toggleItem, on && s.toggleOn]}
           >
-            <View style={[s.tabIcon, on && s.tabIconOn]}>
-              <Icon
-                name={on ? tab.iconOn : tab.icon}
-                size={22}
-                color={on ? theme.color.onPrimary : theme.color.textMuted}
-              />
-            </View>
-            <Text style={[s.tabText, on && s.tabTextOn]} numberOfLines={1}>
-              {tab.label}
-            </Text>
+            <Icon
+              name={v === 'list' ? 'format-list-bulleted' : 'view-grid-outline'}
+              size={18}
+              color={theme.color.text}
+            />
+            <Text style={s.toggleText}>{t(v === 'list' ? 'm.v2.list' : 'm.v2.grid')}</Text>
           </Pressable>
         );
       })}
@@ -728,7 +788,7 @@ export function Sheet({
 const s = StyleSheet.create({
   btn: {
     minHeight: theme.tapTarget,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.md,
     paddingHorizontal: theme.space.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -736,18 +796,19 @@ const s = StyleSheet.create({
     gap: theme.space.sm,
   },
   btnSmall: { minHeight: 48, paddingHorizontal: theme.space.md },
-  btnOutline: {
+  btnOutlineAction: {
     borderWidth: 1.5,
+    borderColor: theme.color.primary,
+    backgroundColor: theme.color.bg,
+  },
+  btnOutline: {
+    borderWidth: 1,
     borderColor: theme.color.control,
     backgroundColor: theme.color.bg,
   },
-  btnText: { fontSize: theme.font.body, fontWeight: '600', textAlign: 'center' },
+  btnText: { fontSize: theme.font.body, fontWeight: '800', textAlign: 'center' },
   circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
-  circleFilled: {
-    backgroundColor: theme.color.bg,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-  },
+  circleFilled: { backgroundColor: 'transparent' },
   iconBtn: {
     backgroundColor: 'transparent',
     minWidth: 60,
@@ -757,7 +818,7 @@ const s = StyleSheet.create({
     borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
   },
-  iconBtnActive: { backgroundColor: theme.color.primarySoft },
+  iconBtnActive: { backgroundColor: theme.color.paper },
   iconBtnLabel: { fontSize: theme.font.small, color: theme.color.textMuted, marginTop: 2 },
   chip: {
     flexDirection: 'row',
@@ -765,7 +826,7 @@ const s = StyleSheet.create({
     gap: 6,
     minHeight: 48,
     paddingHorizontal: 16,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     borderColor: theme.color.control,
     backgroundColor: theme.color.bg,
@@ -785,14 +846,20 @@ const s = StyleSheet.create({
     maxWidth: '100%',
     paddingLeft: 14,
     paddingRight: 10,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     borderColor: theme.color.control,
     backgroundColor: theme.color.bg,
   },
-  segTrack: { backgroundColor: theme.color.sunken, borderRadius: theme.radius.pill, padding: 4 },
+  segTrack: {
+    backgroundColor: theme.color.bg,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.color.control,
+    padding: 2,
+  },
   segRow: { flexGrow: 1, gap: 2 },
-  segTrackGrid: { borderRadius: 24 },
+  segTrackGrid: {},
   segRowGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   segGrid: { flexGrow: 1, flexBasis: '48%', minHeight: 48 },
   // Android draws square corners if a background is added after mount, so start with a clear one.
@@ -801,11 +868,11 @@ const s = StyleSheet.create({
     flexGrow: 1,
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: theme.radius.pill,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segOn: { backgroundColor: theme.color.bg, elevation: 1 },
+  segOn: { backgroundColor: theme.color.paper },
   segText: { fontSize: theme.font.support, fontWeight: '500', color: theme.color.textMuted },
   segTextOn: { color: theme.color.text, fontWeight: '700' },
   option: {
@@ -819,10 +886,10 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.color.border,
   },
-  optionOn: { borderColor: theme.color.primary, backgroundColor: theme.color.primarySoft },
+  optionOn: { borderColor: theme.color.ink, backgroundColor: theme.color.paper },
   card: {
     backgroundColor: theme.color.bg,
-    borderRadius: 20,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: theme.color.border,
     padding: theme.space.md,
@@ -841,17 +908,17 @@ const s = StyleSheet.create({
   rowTitle: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.text },
   rowDetail: { fontSize: theme.font.support, color: theme.color.textMuted },
   avatar: {
-    backgroundColor: theme.color.primarySoft,
+    backgroundColor: theme.color.avatar,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontWeight: '700', color: theme.color.primary },
+  avatarText: { fontWeight: '800', color: theme.color.avatarText },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 4,
-    borderRadius: theme.radius.pill,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 2,
   },
@@ -895,11 +962,11 @@ const s = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: 14,
     borderRadius: theme.radius.sm,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: theme.color.control,
     backgroundColor: theme.color.bg,
   },
-  fieldFocus: { borderColor: theme.color.primary, borderWidth: 2, paddingHorizontal: 13.5 },
+  fieldFocus: { borderColor: theme.color.ink, borderWidth: 2, paddingHorizontal: 13 },
   fieldPrefix: { fontSize: theme.font.body, fontWeight: '600', color: theme.color.textSoft },
   fieldInput: {
     flex: 1,
@@ -917,8 +984,8 @@ const s = StyleSheet.create({
     paddingBottom: 6,
   },
   barRight: { flexDirection: 'row', gap: 8 },
-  titleLarge: { fontSize: theme.font.hero, color: theme.color.text, lineHeight: 44 },
-  titleCompact: { fontSize: theme.font.title, fontWeight: '700', color: theme.color.text },
+  titleLarge: { fontSize: theme.font.hero, fontWeight: '800', color: theme.color.text },
+  titleCompact: { fontSize: 20, fontWeight: '800', color: theme.color.text },
   titleSub: { fontSize: theme.font.support, color: theme.color.textMuted },
   hero: {
     paddingHorizontal: theme.gutter,
@@ -935,32 +1002,62 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: theme.color.border,
   },
-  tabBar: {
+  nav: {
     flexDirection: 'row',
-    paddingTop: 8,
+    alignItems: 'flex-end',
+    paddingTop: 6,
+    paddingHorizontal: 8,
     backgroundColor: theme.color.bg,
     borderTopWidth: 1,
     borderTopColor: theme.color.border,
   },
-  tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52 },
-  tabIcon: {
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    width: 60,
-    height: 32,
-    borderRadius: theme.radius.pill,
+  navItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 52, justifyContent: 'flex-end' },
+  navIcon: { height: 30, justifyContent: 'center' },
+  navScanRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    marginTop: -28,
+    backgroundColor: theme.color.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabIconOn: { backgroundColor: theme.color.action },
-  tabText: { fontSize: theme.font.small, fontWeight: '500', color: theme.color.textMuted },
-  tabTextOn: { color: theme.color.text, fontWeight: '700' },
-  scrim: { flex: 1, backgroundColor: 'rgba(16,19,28,0.5)' },
+  navScan: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: theme.color.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navText: { fontSize: theme.font.small, fontWeight: '600', color: theme.color.textMuted },
+  navTextOn: { color: theme.color.text, fontWeight: '800' },
+  navTextScan: { color: theme.color.text, fontWeight: '800' },
+  band: { height: 8, backgroundColor: theme.color.paper },
+  toggle: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: theme.color.control,
+    borderRadius: theme.radius.sm,
+    padding: 2,
+  },
+  toggleItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'transparent',
+  },
+  toggleOn: { backgroundColor: theme.color.paper },
+  toggleText: { fontSize: theme.font.small, fontWeight: '700' },
+  scrim: { flex: 1, backgroundColor: 'rgba(32,31,29,0.55)' },
   sheet: {
     maxHeight: '88%',
     backgroundColor: theme.color.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: theme.radius.lg,
+    borderTopRightRadius: theme.radius.lg,
     paddingHorizontal: theme.gutter,
     paddingTop: 8,
   },
@@ -973,5 +1070,5 @@ const s = StyleSheet.create({
     marginBottom: 6,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  sheetTitle: { flex: 1, fontSize: 24, color: theme.color.text },
+  sheetTitle: { flex: 1, fontSize: 20, fontWeight: '800', color: theme.color.text },
 });

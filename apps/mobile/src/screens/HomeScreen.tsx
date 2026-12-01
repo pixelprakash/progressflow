@@ -1,31 +1,32 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LANGUAGE_NAMES } from '@progressflow/shared';
+import type { Language } from '@progressflow/shared';
 import { classLabel, isSaved, sortClasses } from '../domain';
 import type { ClassRoom } from '../domain';
 import { useAuth } from '../auth';
-import { useDisplayFont } from '../fonts';
+import { usePrefs } from '../hooks';
 import { useLang } from '../lang';
 import { useStore } from '../store';
 import { theme } from '../theme';
 import {
-  Badge,
+  Band,
   Btn,
-  Card,
   CircleBtn,
   EmptyState,
-  Hero,
   Icon,
-  IconDisc,
   ListRow,
   Notice,
-  SectionHeader,
+  OptionRow,
+  Sheet,
+  ViewToggle,
 } from '../components/ui';
 import { Text } from '../components/Type';
-import { BrandMark } from '../components/BrandMark';
+import { ArtThumb, latestPage } from '../components/ArtThumb';
 import { ClassSheet } from '../components/ClassSheet';
 
-/** Home: what needs the teacher first, then their classes. */
+/** Home: the next piece to mark leads, then anything to sort, then the classes. */
 export function HomeScreen({
   onOpenClass,
   onOpenSubmission,
@@ -35,14 +36,14 @@ export function HomeScreen({
   onOpenSubmission: (id: string) => void;
   onOpenInbox: (classId: string) => void;
 }) {
-  const { data, loadSample } = useStore();
+  const { data, loadSample, setPrefs } = useStore();
   const { current } = useAuth();
-  const { t } = useLang();
-  const display = useDisplayFont();
+  const { t, lang, setLang } = useLang();
+  const view = usePrefs().classView ?? 'list';
   const [adding, setAdding] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const insets = useSafeAreaInsets();
+  const [choosingLang, setChoosingLang] = useState(false);
   const [editing, setEditing] = useState<ClassRoom | undefined>();
+  const insets = useSafeAreaInsets();
 
   const classes = sortClasses(data.classes);
   const classOrder = new Map(classes.map((c, i) => [c.id, i]));
@@ -68,160 +69,229 @@ export function HomeScreen({
     .map((c) => ({ klass: c, n: (data.inbox ?? []).filter((i) => i.classId === c.id).length }))
     .filter((x) => x.n > 0);
 
-  const hour = new Date().getHours();
-  const greeting = t(hour < 12 ? 'm.ui.morning' : hour < 17 ? 'm.ui.afternoon' : 'm.ui.evening');
+  const nextPage = next?.pages[0];
+
+  const classCards = classes.map((c) => {
+    const ids = new Set(data.students.filter((st) => st.classId === c.id).map((st) => st.id));
+    const work = data.submissions.filter((x) => ids.has(x.studentId));
+    const n = waiting.filter((x) => ids.has(x.studentId)).length;
+    const status =
+      n > 0
+        ? { text: t('m.ui.toMarkN', { n }), color: theme.color.warning, done: false }
+        : work.some((x) => isSaved(x))
+          ? { text: t('m.v2.marked'), color: theme.color.success, done: true }
+          : { text: t('m.class.noWork'), color: theme.color.textMuted, done: false };
+    return { c, status, uri: latestPage(work)?.uri };
+  });
+
+  const statusLine = (x: (typeof classCards)[number]) => (
+    <View style={s.status}>
+      {x.status.done ? <Icon name="check" size={16} color={x.status.color} /> : null}
+      <Text style={[s.statusText, { color: x.status.color }]}>{x.status.text}</Text>
+    </View>
+  );
 
   return (
     <View style={s.root}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: theme.space.xl }}
-        scrollEventThrottle={32}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 12)}
-      >
-        <Hero>
-          <View style={s.brand}>
-            <BrandMark size={20} />
-            <Text style={s.brandName}>ProgressFlow</Text>
-          </View>
-          <View>
-            <Text style={s.greeting}>{greeting}</Text>
-            <Text style={[s.name, display]} numberOfLines={2} accessibilityRole="header">
-              {current?.name ?? t('m.home.classes')}
+      <ScrollView contentContainerStyle={{ paddingBottom: theme.space.xl }}>
+        <View style={[s.header, { paddingTop: insets.top + theme.space.md }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.hello} accessibilityRole="header">
+              {current?.name ? t('m.v2.hello', { name: current.name }) : t('m.home.classes')}
             </Text>
-            {current?.school ? <Text style={s.school}>{current.school}</Text> : null}
+            {current?.school ? <Text style={s.meta}>{current.school}</Text> : null}
           </View>
-        </Hero>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('common.language')}: ${LANGUAGE_NAMES[lang]}`}
+            onPress={() => setChoosingLang(true)}
+            style={({ pressed }) => [s.langBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="web" size={18} />
+            <Text style={s.langText}>{LANGUAGE_NAMES[lang]}</Text>
+          </Pressable>
+        </View>
 
-        <View style={s.content}>
-          {data.sample ? <Notice text={t('m.home.sampleBanner')} /> : null}
+        {data.sample ? (
+          <View style={s.padded}>
+            <Notice text={t('m.home.sampleBanner')} />
+          </View>
+        ) : null}
 
-          {next && nextStudent && nextClass ? (
-            <View style={s.focus}>
-              <View style={s.focusHead}>
-                <Text style={s.focusCount}>{waiting.length}</Text>
-                <Text style={s.focusTitle}>
-                  {t(waiting.length === 1 ? 'm.ui.pieceWaiting' : 'm.ui.piecesToMark')}
-                </Text>
-              </View>
-              <Text style={s.focusNext}>
+        {next && nextStudent && nextClass ? (
+          <View style={s.next}>
+            <Pressable
+              onPress={() => onOpenSubmission(next.id)}
+              accessibilityRole="button"
+              accessibilityLabel={t('m.ui.nextUp', {
+                name: nextStudent.name,
+                label: classLabel(nextClass),
+              })}
+            >
+              <ArtThumb height={160} {...(nextPage ? { uri: nextPage.uri } : {})} />
+            </Pressable>
+            <View>
+              <Text style={s.nextTitle}>
                 {t('m.ui.nextUp', { name: nextStudent.name, label: classLabel(nextClass) })}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onOpenSubmission(next.id)}
-                style={({ pressed }) => [s.focusBtn, pressed && { opacity: 0.85 }]}
-              >
-                <Text style={s.focusBtnText}>{t('m.ui.startMarking')}</Text>
-                <Icon name="arrow-right" size={20} color={theme.color.action} />
-              </Pressable>
+              <Text style={s.nextCount}>
+                {waiting.length === 1
+                  ? t('m.v2.pieceOne')
+                  : t('m.v2.pieces', { n: waiting.length })}
+              </Text>
             </View>
-          ) : data.submissions.length > 0 && toSort.length === 0 ? (
-            <Card flush>
-              <ListRow
-                leading={<IconDisc name="check" tone="ok" />}
-                title={t('m.ui.allDone')}
-                detail={t('m.ui.allDoneBody')}
-              />
-            </Card>
-          ) : null}
+            <Btn label={t('m.ui.startMarking')} onPress={() => onOpenSubmission(next.id)} />
+          </View>
+        ) : data.submissions.length > 0 && toSort.length === 0 ? (
+          <ListRow
+            leading={<Icon name="check-circle" size={28} color={theme.color.success} />}
+            title={t('m.ui.allDone')}
+            detail={t('m.ui.allDoneBody')}
+          />
+        ) : null}
 
-          {toSort.length > 0 && (
-            <Card flush>
-              {toSort.map((x, i) => (
-                <ListRow
-                  key={x.klass.id}
-                  divider={i > 0}
-                  leading={<IconDisc name="tray-full" />}
-                  title={t(x.n === 1 ? 'm.ui.toSortOne' : 'm.ui.toSort', {
+        {toSort.length > 0 && (
+          <>
+            <Band />
+            {toSort.map((x, i) => (
+              <Pressable
+                key={x.klass.id}
+                accessibilityRole="button"
+                onPress={() => onOpenInbox(x.klass.id)}
+                style={({ pressed }) => [
+                  s.sortRow,
+                  i > 0 && s.divider,
+                  pressed && { backgroundColor: theme.color.surface },
+                ]}
+              >
+                <View style={s.dot} />
+                <Text style={s.sortText}>
+                  {t(x.n === 1 ? 'm.ui.toSortOne' : 'm.ui.toSort', {
                     n: x.n,
                     label: classLabel(x.klass),
                   })}
-                  detail={t('m.class.inboxHint')}
-                  chevron
-                  onPress={() => onOpenInbox(x.klass.id)}
-                />
-              ))}
-            </Card>
-          )}
+                </Text>
+                <Text style={s.link}>{t('m.v2.check')}</Text>
+              </Pressable>
+            ))}
+          </>
+        )}
 
-          {classes.length === 0 ? (
-            <EmptyState
-              icon="school-outline"
-              title={t('m.home.noClasses')}
-              body={t('m.home.noClassesBody')}
-            >
-              <Btn label={t('m.home.addClass')} icon="plus" onPress={() => setAdding(true)} />
-              <Btn
-                label={t('m.home.sample')}
-                icon="flask-outline"
-                kind="ghost"
-                onPress={loadSample}
-              />
-            </EmptyState>
-          ) : (
-            <>
-              <View style={{ marginTop: theme.space.sm }}>
-                <SectionHeader
-                  title={t('m.home.classes')}
-                  action={
-                    <Btn
-                      small
-                      kind="tonal"
-                      icon="plus"
-                      label={t('m.home.addClass')}
-                      onPress={() => setAdding(true)}
+        {classes.length === 0 ? (
+          <EmptyState
+            icon="school-outline"
+            title={t('m.home.noClasses')}
+            body={t('m.home.noClassesBody')}
+          >
+            <Btn label={t('m.home.addClass')} icon="plus" onPress={() => setAdding(true)} />
+            <Btn
+              label={t('m.home.sample')}
+              icon="flask-outline"
+              kind="ghost"
+              onPress={loadSample}
+            />
+          </EmptyState>
+        ) : (
+          <>
+            <Band />
+            <View style={s.sectionHead}>
+              <Text style={s.sectionTitle} accessibilityRole="header">
+                {t('m.home.classes')}
+              </Text>
+              <ViewToggle value={view} onChange={(v) => setPrefs({ classView: v })} />
+            </View>
+
+            {view === 'list' ? (
+              <View style={s.padded}>
+                {classCards.map((x) => (
+                  <Pressable
+                    key={x.c.id}
+                    accessibilityRole="button"
+                    onPress={() => onOpenClass(x.c.id)}
+                    onLongPress={() => setEditing(x.c)}
+                    style={({ pressed }) => [s.classRow, pressed && { opacity: 0.7 }]}
+                  >
+                    <ArtThumb
+                      width={72}
+                      height={56}
+                      fit="cover"
+                      placeholder={classLabel(x.c)}
+                      {...(x.uri ? { uri: x.uri } : {})}
                     />
-                  }
-                />
-              </View>
-              <View style={s.grid}>
-                {classes.map((c) => {
-                  const ids = new Set(
-                    data.students.filter((st) => st.classId === c.id).map((st) => st.id),
-                  );
-                  const n = waiting.filter((x) => ids.has(x.studentId)).length;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      style={({ pressed }) => [s.tile, pressed && { opacity: 0.75 }]}
-                      onPress={() => onOpenClass(c.id)}
-                      onLongPress={() => setEditing(c)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('common.class', { label: classLabel(c) })}
-                    >
-                      <View style={s.tileHead}>
-                        <Text style={[s.tileLabel, display]}>{classLabel(c)}</Text>
-                        <CircleBtn
-                          plain
-                          size={36}
-                          icon="dots-vertical"
-                          color={theme.color.textMuted}
-                          label={t('m.home.editClass', { label: classLabel(c) })}
-                          onPress={() => setEditing(c)}
-                        />
-                      </View>
-                      <Text style={s.tileWork} numberOfLines={2}>
-                        {c.assignment}
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.classTitle}>
+                        {t('common.class', { label: classLabel(x.c) })}
                       </Text>
-                      <View style={s.tileFoot}>
-                        <Text style={s.meta}>
-                          {ids.size === 1
-                            ? t('m.ui.studentOne')
-                            : t('m.home.students', { n: ids.size })}
-                        </Text>
-                        {n > 0 ? <Badge tone="warn" label={t('m.ui.toMarkN', { n })} /> : null}
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                      <Text style={s.meta} numberOfLines={1}>
+                        {x.c.assignment}
+                      </Text>
+                      {statusLine(x)}
+                    </View>
+                    <CircleBtn
+                      plain
+                      size={40}
+                      icon="dots-vertical"
+                      color={theme.color.textMuted}
+                      label={t('m.home.editClass', { label: classLabel(x.c) })}
+                      onPress={() => setEditing(x.c)}
+                    />
+                  </Pressable>
+                ))}
               </View>
-            </>
-          )}
-        </View>
+            ) : (
+              <View style={s.grid}>
+                {classCards.map((x) => (
+                  <Pressable
+                    key={x.c.id}
+                    accessibilityRole="button"
+                    onPress={() => onOpenClass(x.c.id)}
+                    onLongPress={() => setEditing(x.c)}
+                    style={({ pressed }) => [s.tile, pressed && { opacity: 0.7 }]}
+                  >
+                    <ArtThumb
+                      height={108}
+                      fit="cover"
+                      placeholder={classLabel(x.c)}
+                      {...(x.uri ? { uri: x.uri } : {})}
+                    />
+                    <Text style={s.classTitle}>
+                      {t('common.class', { label: classLabel(x.c) })}
+                    </Text>
+                    {statusLine(x)}
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
+            <View style={[s.padded, { marginTop: theme.space.md }]}>
+              <Btn
+                kind="outline"
+                icon="plus"
+                label={t('m.home.addClass')}
+                onPress={() => setAdding(true)}
+              />
+            </View>
+          </>
+        )}
       </ScrollView>
 
-      {scrolled && <View style={[s.statusStrip, { height: insets.top }]} />}
-
+      <Sheet
+        visible={choosingLang}
+        onClose={() => setChoosingLang(false)}
+        title={t('m.home.appLang')}
+      >
+        {(Object.keys(LANGUAGE_NAMES) as Language[]).map((id) => (
+          <OptionRow
+            key={id}
+            label={LANGUAGE_NAMES[id]}
+            selected={lang === id}
+            onPress={() => {
+              setLang(id);
+              setChoosingLang(false);
+            }}
+          />
+        ))}
+      </Sheet>
       <ClassSheet visible={adding} onClose={() => setAdding(false)} />
       <ClassSheet visible={!!editing} editing={editing} onClose={() => setEditing(undefined)} />
     </View>
@@ -230,53 +300,71 @@ export function HomeScreen({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.color.canvas },
-  statusStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.color.bg,
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: theme.space.md },
-  brandName: { fontSize: theme.font.body, fontWeight: '700' },
-  greeting: { fontSize: theme.font.body, color: theme.color.textSoft },
-  name: { fontSize: theme.font.hero, lineHeight: 44, color: theme.color.text },
-  school: { fontSize: theme.font.support, color: theme.color.textSoft },
-  content: { padding: theme.gutter, gap: 12 },
-  focus: {
-    backgroundColor: theme.color.action,
-    borderRadius: theme.radius.lg,
-    padding: theme.gutter,
-    gap: 12,
-  },
-  focusHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  focusCount: { fontSize: 48, lineHeight: 56, fontWeight: '700', color: '#FFFFFF' },
-  focusTitle: { flex: 1, fontSize: theme.font.title, fontWeight: '600', color: '#FFFFFF' },
-  focusNext: { fontSize: theme.font.support, color: '#D5D9EA' },
-  focusBtn: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: theme.tapTarget,
-    borderRadius: theme.radius.pill,
-    backgroundColor: '#FFFFFF',
+    gap: 12,
+    paddingHorizontal: theme.gutter,
+    paddingBottom: theme.space.md,
   },
-  focusBtnText: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.action },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  tile: {
-    width: '48.2%',
-    minHeight: 148,
-    backgroundColor: theme.color.bg,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.color.border,
-    padding: 14,
-    gap: 4,
-  },
-  tileHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tileLabel: { fontSize: 32, lineHeight: 42, color: theme.color.text },
-  tileWork: { fontSize: theme.font.support, color: theme.color.textSoft },
-  tileFoot: { marginTop: 'auto', paddingTop: 8, gap: 6 },
+  hello: { fontSize: theme.font.display, fontWeight: '800', letterSpacing: -0.3 },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
+  langBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.color.control,
+  },
+  langText: { fontSize: theme.font.small, fontWeight: '700' },
+  padded: { paddingHorizontal: theme.gutter },
+  next: { paddingHorizontal: theme.gutter, paddingTop: 4, paddingBottom: 20, gap: 12 },
+  nextTitle: { fontSize: 17, fontWeight: '800' },
+  nextCount: { fontSize: theme.font.support, color: theme.color.textMuted },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: theme.gutter,
+    paddingVertical: 10,
+  },
+  divider: { borderTopWidth: 1, borderTopColor: theme.color.border },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.color.dot },
+  sortText: { flex: 1, fontSize: theme.font.body, fontWeight: '700' },
+  link: { fontSize: theme.font.support, fontWeight: '800', color: theme.color.primary },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: theme.gutter,
+    paddingTop: 12,
+    paddingBottom: 6,
+  },
+  sectionTitle: { flex: 1, fontSize: theme.font.title, fontWeight: '800' },
+  classRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 84,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.color.border,
+  },
+  classTitle: { fontSize: 17, fontWeight: '800' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusText: { fontSize: theme.font.small, fontWeight: '700' },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 16,
+    paddingHorizontal: theme.gutter,
+    paddingTop: 6,
+  },
+  tile: { width: '48%', gap: 3 },
 });

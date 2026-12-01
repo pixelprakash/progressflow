@@ -12,7 +12,7 @@ const Nested = createContext(false);
 
 const step = (w: TextStyle['fontWeight']) => {
   const n = w === 'bold' ? 700 : !w || w === 'normal' ? 400 : Number(w);
-  return n >= 700 ? 700 : n >= 600 ? 600 : n >= 500 ? 500 : 400;
+  return n >= 800 ? 800 : n >= 700 ? 700 : n >= 600 ? 600 : n >= 500 ? 500 : 400;
 };
 
 function useFace(style: StyleProp<TextStyle>, nested: boolean): StyleProp<TextStyle> {
@@ -23,7 +23,7 @@ function useFace(style: StyleProp<TextStyle>, nested: boolean): StyleProp<TextSt
   // A nested run without its own weight inherits its parent's face.
   if (nested && !flat.fontWeight) return style;
   const face: TextStyle = {
-    fontFamily: `anek-${lang}-${step(flat.fontWeight)}`,
+    fontFamily: `ui-${lang}-${step(flat.fontWeight)}`,
     fontWeight: 'normal',
   };
   return [nested ? null : { color: theme.color.text, fontSize: theme.font.body }, style, face];

@@ -29,17 +29,19 @@ export function SubmissionPage() {
   return (
     <>
       <p className="crumbs">
-        <Link to="/">{t('cls.crumb')}</Link> /{' '}
-        <Link to={`/classes/${s.classId}`}>{t('common.class', { label: s.classLabel })}</Link> /{' '}
-        <Link to={`/students/${s.studentId}`}>{s.studentName}</Link>
+        <Link to={`/classes/${s.classId}`}>← {t('common.class', { label: s.classLabel })}</Link>
       </p>
-      <h1>{s.studentName}</h1>
+      <h1>
+        <Link to={`/students/${s.studentId}`} className="titlelink">
+          {s.studentName}
+        </Link>
+      </h1>
       <p className="muted">
         {kindLabel(s.kind)} · {fmtDate(s.createdAt)} · {t('common.average')} {fmt(s.average)}
       </p>
 
-      <div className="two sub-layout">
-        <section>
+      <div className="sub-layout">
+        <section className="art-column">
           {page ? (
             <>
               <AnnotatedImage
@@ -65,7 +67,7 @@ export function SubmissionPage() {
                 </div>
               )}
               {page.quality && (
-                <p className="muted small">
+                <p className="muted support">
                   {t('sub.capture', {
                     w: page.width,
                     h: page.height,
@@ -76,44 +78,44 @@ export function SubmissionPage() {
               )}
             </>
           ) : (
-            <div className="panel narrow">
-              <p className="muted">{t('sub.noPhoto')}</p>
-            </div>
+            <p className="no-photo">{t('sub.noPhoto')}</p>
           )}
         </section>
 
         <section>
           <h2>{t('sub.rubric')}</h2>
-          {guides.map((g) => {
-            const level = s.scores[g.key] as PerformanceLevel | undefined;
-            const mine = data.reviews.self?.scores[g.key];
-            return (
-              <div key={g.key} className="panel crit">
-                <div className="row between">
-                  <strong>{g.name}</strong>
-                  <span className="level-line">
-                    <LevelMark value={level} />
-                    {level ? `${level} ${levelLabel(lang, level)}` : t('common.notScored')}
-                  </span>
+          <div className="rubric">
+            {guides.map((g) => {
+              const level = s.scores[g.key] as PerformanceLevel | undefined;
+              const mine = data.reviews.self?.scores[g.key];
+              return (
+                <div key={g.key} className="crit">
+                  <div className="row between">
+                    <h3>{g.name}</h3>
+                    <span className="level-line">
+                      <LevelMark value={level} />
+                      {level ? `${level} ${levelLabel(lang, level)}` : t('common.notScored')}
+                    </span>
+                  </div>
+                  <p>{level ? g.levels[level] : g.tagline}</p>
+                  {mine !== undefined && (
+                    <p className="support muted">
+                      {t('sub.theyScored')}: {mine}
+                      {level !== undefined && mine !== level
+                        ? ` (${mine > level ? '▲' : '▼'} ${Math.abs(mine - level)})`
+                        : ''}
+                    </p>
+                  )}
                 </div>
-                <p>{level ? g.levels[level] : g.tagline}</p>
-                {mine !== undefined && (
-                  <p className="small muted">
-                    {t('sub.theyScored')}: {mine}
-                    {level !== undefined && mine !== level
-                      ? ` (${mine > level ? '▲' : '▼'} ${Math.abs(mine - level)})`
-                      : ''}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
 
           {data.voice && (
             <div className="panel">
               <h2>{t('sub.voice')}</h2>
               <audio controls preload="none" src={`/v1/media/voice/${data.voice.mediaId}`} />
-              <p className="muted small">
+              <p className="muted support">
                 {t('sub.voiceMeta', {
                   lang: LANGUAGE_NAMES[data.voice.language] ?? data.voice.language,
                   s: Math.round(data.voice.durationMs / 1000),
@@ -150,54 +152,50 @@ export function SubmissionPage() {
               </ul>
             </div>
           )}
+
+          <div className="panel">
+            <h2>{t('sub.selfReview')}</h2>
+            {data.reviews.self ? (
+              <Answers kind="self" answers={data.reviews.self.answers} />
+            ) : (
+              <p className="muted">{t('sub.noSelf')}</p>
+            )}
+          </div>
+
+          <div className="panel">
+            <h2>{t('sub.peerReviews')}</h2>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={data.peerOpen}
+                onChange={(e) =>
+                  void act(`/v1/submissions/${s.id}/peer-open`, { open: e.target.checked })
+                }
+              />
+              <span>{t('sub.shareForPeer')}</span>
+            </label>
+            <p className="muted support">{t('sub.shareHelp')}</p>
+            {data.reviews.peers.length === 0 && <p className="muted">{t('sub.noPeer')}</p>}
+            {data.reviews.peers.map((r: ReviewView) => (
+              <article key={r.id} className="peer-review">
+                <div className="row between gap">
+                  <strong>{t('sub.by', { name: r.byName ?? '' })}</strong>
+                  <span className={`badge ${r.approved ? 'ok' : 'warn'}`}>
+                    {r.approved ? t('sub.approved') : t('sub.pendingApproval')}
+                  </span>
+                </div>
+                <Answers kind="peer" answers={r.answers} />
+                <button
+                  className={r.approved ? 'secondary' : 'primary'}
+                  onClick={() => void act(`/v1/reviews/${r.id}/approve`, { approved: !r.approved })}
+                >
+                  {r.approved ? t('sub.hide') : t('sub.approve')}
+                </button>
+              </article>
+            ))}
+          </div>
         </section>
       </div>
-
-      <h2>{t('sub.reviews')}</h2>
-      <section className="panel">
-        <label className="switch">
-          <input
-            type="checkbox"
-            checked={data.peerOpen}
-            onChange={(e) =>
-              void act(`/v1/submissions/${s.id}/peer-open`, { open: e.target.checked })
-            }
-          />
-          <span>{t('sub.shareForPeer')}</span>
-        </label>
-        <p className="muted small">{t('sub.shareHelp')}</p>
-      </section>
-
-      <section className="panel" style={{ marginTop: '1rem' }}>
-        <h3>{t('sub.selfReview')}</h3>
-        {data.reviews.self ? (
-          <Answers kind="self" answers={data.reviews.self.answers} />
-        ) : (
-          <p className="muted">{t('sub.noSelf')}</p>
-        )}
-      </section>
-
-      <section className="panel" style={{ marginTop: '1rem' }}>
-        <h3>{t('sub.peerReviews')}</h3>
-        {data.reviews.peers.length === 0 && <p className="muted">{t('sub.noPeer')}</p>}
-        {data.reviews.peers.map((r: ReviewView) => (
-          <article key={r.id} className="peer-review">
-            <div className="row between gap">
-              <strong>{t('sub.by', { name: r.byName ?? '' })}</strong>
-              <span className={`badge ${r.approved ? 'ok' : 'warn'}`}>
-                {r.approved ? t('sub.approved') : t('sub.pendingApproval')}
-              </span>
-            </div>
-            <Answers kind="peer" answers={r.answers} />
-            <button
-              className={r.approved ? 'secondary' : 'primary'}
-              onClick={() => void act(`/v1/reviews/${r.id}/approve`, { approved: !r.approved })}
-            >
-              {r.approved ? t('sub.hide') : t('sub.approve')}
-            </button>
-          </article>
-        ))}
-      </section>
     </>
   );
 }

@@ -99,6 +99,9 @@ export interface AssessmentType {
 export interface Prefs {
   /** 'scan' finds the page edges and crops, with no filters; 'original' keeps the camera photo whole. */
   captureMode: 'original' | 'scan';
+  /** How this teacher likes to see classes and students. */
+  classView?: 'list' | 'grid';
+  studentView?: 'list' | 'grid';
 }
 
 export interface AppData {

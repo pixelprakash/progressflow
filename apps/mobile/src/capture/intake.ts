@@ -6,8 +6,14 @@ import { sizeOf, toFileUri } from './quality';
  * class's inbox. The image file is kept exactly as received.
  */
 export function useIntake(classId: string) {
+  const intake = useIntakeFor();
+  return (uris: string[]) => intake(classId, uris);
+}
+
+/** The same, when the class is only known once the teacher picks it. */
+export function useIntakeFor() {
   const { addInbox } = useStore();
-  return async function intake(uris: string[]): Promise<number> {
+  return async function intake(classId: string, uris: string[]): Promise<number> {
     const now = new Date().toISOString();
     const items = [];
     for (const raw of uris) {

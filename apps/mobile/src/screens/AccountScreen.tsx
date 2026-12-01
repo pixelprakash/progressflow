@@ -1,18 +1,35 @@
 import { useState } from 'react';
+import { usePrefs } from '../hooks';
+import { useStore } from '../store';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { LANGUAGE_NAMES } from '@progressflow/shared';
 import type { Language } from '@progressflow/shared';
 import { useAuth } from '../auth';
 import { useLang } from '../lang';
 import { theme } from '../theme';
-import { Avatar, Badge, Btn, Card, Header, PageTitle, Segmented, Sheet } from '../components/ui';
+import {
+  Avatar,
+  Badge,
+  Btn,
+  Card,
+  Header,
+  IconDisc,
+  ListRow,
+  OptionRow,
+  PageTitle,
+  Segmented,
+  Sheet,
+} from '../components/ui';
 import { Text } from '../components/Type';
 import { WebAccount } from '../components/WebAccount';
 import { OtpStep } from '../components/OtpStep';
 
 /** The teacher's profile, app language, web account and sign-out. */
-export function AccountScreen() {
+export function AccountScreen({ onOpenRubric }: { onOpenRubric: () => void }) {
   const { current, logout, markVerified } = useAuth();
+  const { setPrefs } = useStore();
+  const prefs = usePrefs();
+  const [capture, setCapture] = useState(false);
   const { t, lang, setLang } = useLang();
   const [verifying, setVerifying] = useState(false);
 
@@ -45,6 +62,24 @@ export function AccountScreen() {
           </Card>
         )}
 
+        <Card flush>
+          <ListRow
+            leading={<IconDisc name="clipboard-text-outline" />}
+            title={t('m.home.rubric')}
+            detail={t('m.v2.rubricHint')}
+            chevron
+            onPress={onOpenRubric}
+          />
+          <ListRow
+            divider
+            leading={<IconDisc name="camera-outline" />}
+            title={t('m.ui.captureOptions')}
+            detail={t('m.v2.captureHint')}
+            chevron
+            onPress={() => setCapture(true)}
+          />
+        </Card>
+
         <Card>
           <Text style={s.cardTitle}>{t('m.home.appLang')}</Text>
           <Segmented
@@ -62,6 +97,22 @@ export function AccountScreen() {
         <Text style={[s.meta, { textAlign: 'center' }]}>{t('m.home.autoLock')}</Text>
         <Btn label={t('m.home.logout')} icon="logout" kind="outline" onPress={logout} />
       </ScrollView>
+
+      <Sheet visible={capture} onClose={() => setCapture(false)} title={t('m.ui.captureOptions')}>
+        {(['original', 'scan'] as const).map((mode) => (
+          <OptionRow
+            key={mode}
+            icon={mode === 'scan' ? 'scanner' : 'image-outline'}
+            label={t(mode === 'scan' ? 'm.cap.modeScan' : 'm.cap.modeOriginal')}
+            detail={t(mode === 'scan' ? 'm.cap.modeScanHint' : 'm.cap.modeOriginalHint')}
+            selected={prefs.captureMode === mode}
+            onPress={() => {
+              setPrefs({ captureMode: mode });
+              setCapture(false);
+            }}
+          />
+        ))}
+      </Sheet>
 
       <Sheet visible={verifying} onClose={() => setVerifying(false)} title={t('m.otp.title')}>
         {current && verifying && (

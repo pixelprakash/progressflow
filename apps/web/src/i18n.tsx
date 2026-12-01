@@ -81,8 +81,24 @@ export function useLang(): Lang {
 }
 
 /** A language picker that works on its own: each language is named in its own script. */
-export function LanguageSwitch() {
+export function LanguageSwitch({ buttons = false }: { buttons?: boolean }) {
   const { lang, setLang, t } = useLang();
+  if (buttons)
+    return (
+      <div className="langbuttons" role="group" aria-label={t('common.language')}>
+        {(Object.keys(LANGUAGE_NAMES) as Language[]).map((l) => (
+          <button
+            key={l}
+            type="button"
+            lang={LANGUAGE_LOCALES[l]}
+            aria-pressed={lang === l}
+            onClick={() => setLang(l)}
+          >
+            {LANGUAGE_NAMES[l]}
+          </button>
+        ))}
+      </div>
+    );
   return (
     <label className="langswitch">
       <span className="sr-only">{t('common.language')}</span>

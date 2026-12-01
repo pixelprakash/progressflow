@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { color, contrastPairs, cssVariables, type } from '../src/design/tokens.js';
+import * as familiar from '../src/design/familiar.js';
 
 let failed = 0;
 let checks = 0;
@@ -33,6 +34,11 @@ for (const [fg, bg, min] of contrastPairs) {
   check(r >= min, `${fg} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
 }
 
+for (const [fg, bg, min] of familiar.contrastPairs) {
+  const r = ratio(familiar.color[fg], familiar.color[bg]);
+  check(r >= min, `familiar: ${fg} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
+}
+
 for (const [surface, scale] of Object.entries(type)) {
   for (const [role, px] of Object.entries(scale)) {
     check(px >= 14, `${surface} ${role} is ${px}px; the floor is 14px`);
@@ -40,7 +46,17 @@ for (const [surface, scale] of Object.entries(type)) {
   }
 }
 
-for (const app of ['web', 'site']) {
+for (const [surface, scale] of Object.entries(familiar.type))
+  for (const [role, px] of Object.entries(scale)) {
+    check(px >= 14, `familiar ${surface} ${role} is ${px}px; the floor is 14px`);
+    if (surface === 'student')
+      check(px >= 16, `familiar student ${role} is ${px}px; students need 16px+`);
+  }
+
+for (const [app, generate] of [
+  ['web', familiar.cssVariables],
+  ['site', cssVariables],
+] as const) {
   const file = fileURLToPath(new URL(`../../../apps/${app}/src/tokens.css`, import.meta.url));
   let css = '';
   try {
@@ -48,7 +64,7 @@ for (const app of ['web', 'site']) {
   } catch {
     /* reported below */
   }
-  check(css === cssVariables(), `apps/${app}/src/tokens.css is out of date: run npm run tokens`);
+  check(css === generate(), `apps/${app}/src/tokens.css is out of date: run npm run tokens`);
 }
 
 console.log(`${checks} design checks`);

@@ -7,7 +7,7 @@ import { LangProvider, useLang } from './src/lang';
 import { StoreProvider, useStore } from './src/store';
 import { SyncProvider } from './src/sync';
 import { scanPages, pickFromGallery } from './src/capture/scan';
-import { useIntake } from './src/capture/intake';
+import { useIntake, useIntakeFor } from './src/capture/intake';
 import { PermissionsGate } from './src/permissions';
 import { useLoadFonts } from './src/fonts';
 import { usePrefs } from './src/hooks';
@@ -18,7 +18,10 @@ import { BatchCaptureScreen } from './src/screens/BatchCaptureScreen';
 import { InboxScreen } from './src/screens/InboxScreen';
 import { RubricScreen } from './src/screens/RubricScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
-import { TabBar } from './src/components/ui';
+import { BottomNav, ListRow, Sheet } from './src/components/ui';
+import { ClassSheet } from './src/components/ClassSheet';
+import { classLabel, sortClasses } from './src/domain';
+import { DoneScreen } from './src/screens/DoneScreen';
 import { EvaluateScreen } from './src/screens/EvaluateScreen';
 import { StudentScreen } from './src/screens/StudentScreen';
 import { theme } from './src/theme';
@@ -29,14 +32,20 @@ type Route =
   | { name: 'capture'; classId: string; replaceId?: string }
   | { name: 'inbox'; classId: string }
   | { name: 'evaluate'; id: string }
-  | { name: 'student'; id: string };
+  | { name: 'student'; id: string }
+  | { name: 'rubric' }
+  | { name: 'done'; classId: string };
 
 function Root() {
-  const { ready } = useStore();
+  const { ready, data } = useStore();
   const { t } = useLang();
+  const intake = useIntakeFor();
+  const prefs = usePrefs();
+  const [picking, setPicking] = useState(false);
+  const [addingClass, setAddingClass] = useState(false);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const route = stack[stack.length - 1] ?? { name: 'home' };
-  const [tab, setTab] = useState<HomeTab>('classes');
+  const [tab, setTab] = useState<HomeTab>('home');
   const push = (r: Route) => setStack((s) => [...s, r]);
   const pop = () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
 
@@ -46,8 +55,8 @@ function Root() {
         pop();
         return true;
       }
-      if (tab !== 'classes') {
-        setTab('classes');
+      if (tab !== 'home') {
+        setTab('home');
         return true;
       }
       return false;
@@ -62,7 +71,26 @@ function Root() {
       </View>
     );
 
+  /** The camera, from anywhere: the phone's own camera or the page scanner, then the inbox. */
+  const startScan = (classId: string) => {
+    if (prefs.captureMode === 'original') return push({ name: 'capture', classId });
+    void scanPages().then(async (uris) => {
+      if (uris.length && (await intake(classId, uris))) push({ name: 'inbox', classId });
+    });
+  };
+  const classes = sortClasses(data.classes);
+  const onScan = () => {
+    const only = classes[0];
+    if (!only) return setAddingClass(true);
+    if (classes.length === 1) return startScan(only.id);
+    setPicking(true);
+  };
+
   switch (route.name) {
+    case 'rubric':
+      return <RubricScreen onBack={pop} />;
+    case 'done':
+      return <DoneScreen classId={route.classId} onHome={() => setStack([{ name: 'home' }])} />;
     case 'capture':
       return (
         <BatchCaptureScreen
@@ -100,6 +128,9 @@ function Root() {
           onBack={pop}
           onNext={(id) => setStack((st) => [...st.slice(0, -1), { name: 'evaluate', id }])}
           onStudent={(id) => push({ name: 'student', id })}
+          onClassDone={(classId) =>
+            setStack((st) => [...st.slice(0, -1), { name: 'done', classId }])
+          }
         />
       );
     case 'student':
@@ -116,10 +147,8 @@ function Root() {
       return (
         <View style={{ flex: 1, backgroundColor: theme.color.canvas }}>
           <View style={{ flex: 1 }}>
-            {tab === 'rubric' ? (
-              <RubricScreen />
-            ) : tab === 'account' ? (
-              <AccountScreen />
+            {tab === 'profile' ? (
+              <AccountScreen onOpenRubric={() => push({ name: 'rubric' })} />
             ) : (
               <HomeScreen
                 onOpenClass={(id) => push({ name: 'class', id })}
@@ -128,36 +157,29 @@ function Root() {
               />
             )}
           </View>
-          <TabBar
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              {
-                id: 'classes',
-                label: t('m.ui.classes'),
-                icon: 'view-grid-outline',
-                iconOn: 'view-grid',
-              },
-              {
-                id: 'rubric',
-                label: t('m.home.rubric'),
-                icon: 'clipboard-text-outline',
-                iconOn: 'clipboard-text',
-              },
-              {
-                id: 'account',
-                label: t('m.home.account'),
-                icon: 'account-circle-outline',
-                iconOn: 'account-circle',
-              },
-            ]}
-          />
+          <BottomNav value={tab} onChange={setTab} onScan={onScan} />
+          <Sheet visible={picking} onClose={() => setPicking(false)} title={t('m.v2.which')}>
+            {classes.map((c, i) => (
+              <ListRow
+                key={c.id}
+                divider={i > 0}
+                title={t('common.class', { label: classLabel(c) })}
+                detail={c.assignment}
+                chevron
+                onPress={() => {
+                  setPicking(false);
+                  startScan(c.id);
+                }}
+              />
+            ))}
+          </Sheet>
+          <ClassSheet visible={addingClass} onClose={() => setAddingClass(false)} />
         </View>
       );
   }
 }
 
-type HomeTab = 'classes' | 'rubric' | 'account';
+type HomeTab = 'home' | 'profile';
 
 /** The class screen with its capture shortcuts: camera, scanner or gallery all end in the inbox. */
 function ClassRoute({ id, push, pop }: { id: string; push: (r: Route) => void; pop: () => void }) {

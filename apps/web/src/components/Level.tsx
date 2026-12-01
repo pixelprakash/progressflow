@@ -26,11 +26,11 @@ export function BrandMark({ size = 26 }: { size?: number }) {
   return (
     <svg width={(size * 44) / 26} height={size} viewBox="0 0 44 26" aria-hidden="true">
       <g className="mark-fill">
-        <rect y="18" width="9" height="8" />
-        <rect x="11.5" y="12" width="9" height="14" />
-        <rect x="23" y="6" width="9" height="20" />
+        <rect y="18" width="9" height="8" rx="1.5" />
+        <rect x="11.5" y="12" width="9" height="14" rx="1.5" />
+        <rect x="23" y="6" width="9" height="20" rx="1.5" />
       </g>
-      <rect className="mark-open" x="35.25" y=".75" width="7.5" height="24.5" />
+      <rect className="mark-open" x="35.25" y=".75" width="7.5" height="24.5" rx="1.5" />
     </svg>
   );
 }

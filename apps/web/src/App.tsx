@@ -8,6 +8,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 const Layout = lazy(() => import('./Layout').then((m) => ({ default: m.Layout })));
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
 const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })));
+const Classes = lazy(() => import('./pages/Classes').then((m) => ({ default: m.Classes })));
+const Profile = lazy(() => import('./pages/Profile').then((m) => ({ default: m.Profile })));
 const ClassPage = lazy(() => import('./pages/ClassPage').then((m) => ({ default: m.ClassPage })));
 const StudentPage = lazy(() =>
   import('./pages/StudentPage').then((m) => ({ default: m.StudentPage })),
@@ -53,7 +55,9 @@ export function App() {
                 <Routes>
                   <Route element={<Layout />}>
                     <Route index element={<Overview />} />
+                    <Route path="classes" element={<Classes />} />
                     <Route path="classes/:id" element={<ClassPage />} />
+                    <Route path="profile" element={<Profile />} />
                     <Route path="students/:id" element={<StudentPage />} />
                     <Route path="submissions/:id" element={<SubmissionPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />

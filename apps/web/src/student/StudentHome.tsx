@@ -26,15 +26,43 @@ export function StudentHome() {
       : []),
   ];
   const [next, ...later] = todo;
+  // The newest photographed work, with whatever the teacher said about it.
+  const latest = pieces
+    .filter((p) => p.pages.length > 0)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
   return (
     <>
       <div className="hero">
-        <span className="eyebrow">
-          {t('sp.classLine', { label: student.classLabel, roll: student.rollNo })}
-        </span>
         <h1>{t('sp.hello', { name: student.name })}</h1>
+        <p className="muted">
+          {t('sp.classLine', { label: student.classLabel, roll: student.rollNo })}
+        </p>
       </div>
+
+      {latest && (
+        <section className="latest" aria-labelledby="latest">
+          <h2 id="latest">{t('w2.latestWork')}</h2>
+          <Link to={`/student/work/${latest.id}`} className="latest-art">
+            <img
+              src={`/v1/media/page/${latest.pages[0]!.id}`}
+              alt={`${kindText(t, latest.kind)}, ${fmtDate(latest.createdAt)}`}
+            />
+          </Link>
+          <p className="muted support">
+            {kindText(t, latest.kind)} · {fmtDate(latest.createdAt)}
+          </p>
+          {latest.note && (
+            <>
+              <p className="muted support said-label">{t('w2.teacherSaid')}</p>
+              <p className="said note">{latest.note}</p>
+            </>
+          )}
+          {latest.voice && (
+            <audio controls preload="none" src={`/v1/media/voice/${latest.voice.mediaId}`} />
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="todo" className="panel">
         <h2 id="todo">{next ? t('ds.nextStep') : t('sp.todo')}</h2>

@@ -1,59 +1,72 @@
-import { design } from '@progressflow/shared';
+import { familiar } from '@progressflow/shared';
 
 /**
- * The phone's view of the shared design tokens (packages/shared/src/design/tokens.ts).
+ * The phone's view of the "Familiar" design tokens (packages/shared/src/design/familiar.ts).
  * Teachers rate one-handed, mid-class, on low-cost phones: high contrast, big targets,
  * nothing under 14 px, and text still follows the phone's font-size setting.
  */
-const c = design.color;
+const c = familiar.color;
 
 export const theme = {
   color: {
-    /** The page. White cards sit on it. */
-    canvas: c.canvas,
-    /** Cards, sheets, bars. */
-    bg: c.surface,
-    surface: c.canvas,
-    sunken: c.sunken,
+    /** The page. Paper bands and thin lines separate things on it. */
+    canvas: c.page,
+    bg: c.page,
+    /** Pressed rows, the mount behind artwork. */
+    surface: c.paper,
+    paper: c.paper,
+    sunken: c.line,
     text: c.ink,
+    ink: c.ink,
     textSoft: c.ink2,
-    textMuted: c.ink3,
-    primary: c.primary,
-    primarySoft: c.primarySoft,
-    onPrimary: c.onPrimary,
-    /** The main button on a screen. */
+    textMuted: c.muted,
+    /** Persimmon: links, and the one main action on a screen. */
+    primary: c.action,
+    primarySoft: c.paper,
+    onPrimary: c.onAction,
     action: c.action,
-    success: c.success,
-    successBg: c.successSoft,
-    warning: c.warning,
-    warningBg: c.warningSoft,
-    danger: c.error,
-    dangerBg: c.errorSoft,
+    /** Leaf: rubric levels and finished work. */
+    level: c.leaf,
+    levelSoft: c.leafSoft,
+    success: c.leaf,
+    successBg: c.leafSoft,
+    warning: c.waiting,
+    warningBg: c.marigoldSoft,
+    /** The dot beside something that is waiting. */
+    dot: c.marigold,
+    hintText: c.hintText,
+    hintBg: c.marigoldSoft,
+    danger: c.crimson,
+    dangerBg: c.crimsonSoft,
+    avatar: c.avatar,
+    avatarText: c.avatarText,
     /** Dividers only. */
     border: c.line,
     /** The edge of anything you press or type in. */
     control: c.control,
-    scrim: c.artwork,
-    washCool: c.washCool,
-    washWarm: c.washWarm,
+    scrim: c.ink,
+    washCool: c.page,
+    washWarm: c.page,
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
   /** Side margin of every screen. */
   gutter: 20,
   radius: {
-    sm: design.radius.field,
-    md: design.radius.panel,
-    lg: design.radius.sheet,
-    pill: design.radius.pill,
+    picture: familiar.radius.picture,
+    sm: familiar.radius.field,
+    md: familiar.radius.button,
+    lg: familiar.radius.sheet,
+    /** People and the camera only. */
+    pill: 999,
   },
-  tapTarget: 52, // height of main controls; nothing you press is under 48
+  tapTarget: 54, // height of main controls; nothing you press is under 48 with its hit area
   font: {
-    body: design.type.phone.body,
-    support: design.type.phone.support,
-    small: design.type.phone.small,
-    title: design.type.phone.section,
-    display: design.type.phone.title,
-    hero: 34,
+    body: familiar.type.phone.body,
+    support: familiar.type.phone.support,
+    small: familiar.type.phone.small,
+    title: familiar.type.phone.section,
+    display: familiar.type.phone.title,
+    hero: 26,
   },
 } as const;
 

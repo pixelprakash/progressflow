@@ -18,3 +18,4 @@ export * from './i18n/index.js';
 export * from './i18n/guides.js';
 export * from './student.js';
 export * as design from './design/tokens.js';
+export * as familiar from './design/familiar.js';

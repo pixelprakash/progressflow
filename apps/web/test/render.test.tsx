@@ -171,6 +171,8 @@ async function main() {
   const pages: [string, typeof signedIn, string][] = [
     ['/', 'nobody', 'Sign in'],
     ['/', 'teacher', 'Needs you'],
+    ['/classes', 'teacher', 'Class 7-B'],
+    ['/profile', 'teacher', 'Sample School'],
     ['/classes/c1', 'teacher', 'Class 7-B'],
     ['/students/s1', 'teacher', 'Field trip'],
     ['/submissions/x1', 'teacher', 'Carry the shading across.'],

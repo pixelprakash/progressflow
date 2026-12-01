@@ -26,5 +26,5 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.color.control,
   },
-  on: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
+  on: { backgroundColor: theme.color.level, borderColor: theme.color.level },
 });

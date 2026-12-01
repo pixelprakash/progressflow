@@ -32,6 +32,28 @@ Read [docs/design-system.md](docs/design-system.md) before UI work. Colour, type
 from `packages/shared/src/design/tokens.ts` (`npm run tokens` after a change, then
 `npm run test:design`). No rank or percentile anywhere; never crop or stretch work in a detail view.
 
+### A/B test: ProgressFlow v2 (branch `design-v2-familiar`)
+
+- Version A is the "studio record" build (`redesign-studio-record`, APK kept as
+  `~/Downloads/ProgressFlow/ProgressFlow-v1.apk`). Version B, "ProgressFlow v2", is the warm
+  "Familiar" design: tokens in `packages/shared/src/design/familiar.ts`, Manrope + Noto Sans.
+- Build and install B **only** with `bash scripts/build-apk-v2.sh [--install]` (own app ID, name,
+  icon, storage; demo OTP). On this branch do not run `build-apk.sh --install`: it would put the
+  new design over A.
+- Same features in both; new ideas shown on the design canvas stay out until the owner approves
+  each. Phone rebuilt so far: Home, bottom bar, Class, Marking, class-finished screen (the rest
+  has the old layout in the new colours). Web: teacher dashboard and student portal are rebuilt;
+  `apps/web/src/tokens.css` is generated from `familiar.ts`, the project page keeps studio record.
+- Both websites side by side on this computer: `bash scripts/ab-web.sh` → v1 on
+  `http://localhost:5181`, v2 on `http://127.0.0.1:5182` (different hosts so sign-ins stay apart).
+  v1 is a worktree of `redesign-studio-record` in `.versions/v1`. Sample accounts:
+  `apps/server/scripts/seed-ab.ts`; logins and join codes in `.versions/ab-logins.txt`.
+- One backend serves both: the server, database and sync code are identical. **One web account
+  per version.** Two phones in one account show every class twice, and each push overwrites the
+  teacher's types and rubric (checked 1 Dec 2026). Web accounts need different mobile numbers.
+- Don't push this branch or deploy its web build without asking: web previews and the web
+  rewrite point at the live API.
+
 ## Non-negotiables (from the research)
 
 - Offline-first. Never block the teacher on the network.

@@ -55,7 +55,7 @@ const blank = (): CriterionGuide => ({
 });
 
 /** The teacher's rubric: add, rename, reorder and remove criteria, and write what each level looks like. */
-export function RubricScreen() {
+export function RubricScreen({ onBack }: { onBack?: () => void }) {
   const { data, setRubric } = useStore();
   const { t, lang } = useLang();
   const rubric = useRubric();
@@ -113,7 +113,7 @@ export function RubricScreen() {
 
   return (
     <View style={s.root}>
-      <Header />
+      <Header {...(onBack ? { onBack } : {})} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <PageTitle title={t('rb.title')} subtitle={t('rb.sub', { n: rubric.length })} />
         <Text style={s.meta}>{t('rb.intro')}</Text>

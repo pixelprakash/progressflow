@@ -61,11 +61,14 @@ export function KindPicker({
   selected,
   onSelect,
   all,
+  line,
 }: {
   selected: string;
   onSelect: (id: string) => void;
   /** Adds "All types" at the top; its id is the empty string. */
   all?: boolean;
+  /** A full-width line with a "Change" link in place of the pill. */
+  line?: boolean;
 }) {
   const kinds = useKinds();
   const { t } = useLang();
@@ -76,13 +79,27 @@ export function KindPicker({
     setOpen(false);
   };
   return (
-    <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
-      <PickerPill
-        hint={t('m.ui.kindLabel')}
-        icon={selected ? kinds.icon(selected) : 'shape-outline'}
-        label={selected ? kinds.label(selected) : t('m.ui.allTypes')}
-        onPress={() => setOpen(true)}
-      />
+    <View style={line ? undefined : { alignSelf: 'flex-start', maxWidth: '100%' }}>
+      {line ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('m.ui.kindLabel')}: ${kinds.label(selected)}. ${t('m.v2.change')}`}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => [s.line, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={s.lineText}>
+            {t('m.ui.kindLabel')}: <Text style={s.lineValue}>{kinds.label(selected)}</Text>
+          </Text>
+          <Text style={s.lineLink}>{t('m.v2.change')}</Text>
+        </Pressable>
+      ) : (
+        <PickerPill
+          hint={t('m.ui.kindLabel')}
+          icon={selected ? kinds.icon(selected) : 'shape-outline'}
+          label={selected ? kinds.label(selected) : t('m.ui.allTypes')}
+          onPress={() => setOpen(true)}
+        />
+      )}
       <Sheet visible={open} onClose={() => setOpen(false)} title={t('m.ui.kindLabel')}>
         {all ? (
           <OptionRow
@@ -246,6 +263,17 @@ function KindEditor({ visible, onClose }: { visible: boolean; onClose: () => voi
 }
 
 const s = StyleSheet.create({
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.color.border,
+  },
+  lineText: { flex: 1, fontSize: theme.font.support, color: theme.color.textSoft },
+  lineValue: { fontWeight: '800', color: theme.color.text },
+  lineLink: { fontSize: theme.font.support, fontWeight: '800', color: theme.color.primary },
   row: { gap: 8, alignItems: 'center', paddingVertical: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {

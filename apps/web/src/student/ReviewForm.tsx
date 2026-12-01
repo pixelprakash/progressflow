@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CRITERION_KEYS, REVIEW_PROMPTS, REVIEW_TEXT_MAX, levelLabel } from '@progressflow/shared';
 import type { PeerCandidate, PerformanceLevel, TKey } from '@progressflow/shared';
@@ -21,6 +21,10 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
   );
 
   const [step, setStep] = useState<1 | 2>(1);
+  // Step 1 shows one criterion at a time, so every level can be read in full.
+  const [at, setAt] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   const [scores, setScores] = useState<Record<string, PerformanceLevel>>({});
   const [text, setText] = useState<Record<string, string>>({});
   const [choice, setChoice] = useState<string>('');
@@ -29,6 +33,17 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  // A new criterion starts at its name, for the eye and for a screen reader.
+  useEffect(() => {
+    if (moved.current) heading.current?.focus();
+  }, [at, step]);
+  const go = (to: { step?: 1 | 2; at?: number }) => {
+    moved.current = true;
+    setHint(null);
+    if (to.at !== undefined) setAt(to.at);
+    if (to.step !== undefined) setStep(to.step);
+  };
+
   const pages =
     kind === 'self'
       ? portal?.pieces.find((p) => p.id === id)?.pages
@@ -36,6 +51,10 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
   const prompts = REVIEW_PROMPTS[kind];
   const back = kind === 'self' ? '/student' : '/student/peer';
   const rated = CRITERION_KEYS.every((k) => scores[k]);
+  // The student portal uses the standard four criteria.
+  const asked = guides.filter((g) => (CRITERION_KEYS as readonly string[]).includes(g.key));
+  const g = asked[Math.min(at, asked.length - 1)]!;
+  const lastCriterion = at >= asked.length - 1;
   const textPrompts = prompts.filter((p) => p !== 'sure');
   const written =
     textPrompts.every((p) => (text[p] ?? '').trim().length > 0) &&
@@ -100,65 +119,75 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
       {step === 1 && (
         <>
           <p>{t('rv.rateIntro')}</p>
-          {guides.map((g) => (
-            <fieldset key={g.key} className="panel rate">
-              <legend>
-                <strong>{g.name}</strong> <span className="muted support">{g.tagline}</span>
-              </legend>
-              <div className="levels" role="radiogroup">
-                {LEVELS.map((l) => (
-                  <label key={l} className="level">
-                    <input
-                      type="radio"
-                      name={g.key}
-                      value={l}
-                      checked={scores[g.key] === l}
-                      onChange={() => setScores({ ...scores, [g.key]: l })}
-                    />
-                    <span className="lv">
-                      <b>{l}</b>
-                      <small>{levelLabel(lang, l)}</small>
-                    </span>
-                  </label>
-                ))}
+          <fieldset className="rate">
+            <legend className="sr-only">{g.name}</legend>
+            <p className="muted support count">
+              {t('w2.criterionOf', { n: at + 1, m: asked.length })}
+            </p>
+            <div className="rate-head">
+              <div>
+                <h2 ref={heading} tabIndex={-1}>
+                  {g.name}
+                </h2>
+                <p className="muted">{g.tagline}</p>
               </div>
-              {scores[g.key] && (
-                <p className="chosen" aria-live="polite">
-                  {g.levels[scores[g.key]!]}
-                </p>
-              )}
               <button
                 type="button"
-                className="linkish"
+                className="hintbtn"
                 aria-expanded={hint === g.key}
                 onClick={() => setHint(hint === g.key ? null : g.key)}
               >
                 {hint === g.key ? t('rv.hideHint') : t('rv.hint')}
               </button>
-              {hint === g.key && (
-                <div className="hint-body">
-                  <ul>
-                    {g.lookFor.map((l) => (
-                      <li key={l.title}>
-                        <strong>{l.title}.</strong> {l.text}
-                      </li>
-                    ))}
-                  </ul>
-                  <ol className="level-text">
-                    {LEVELS.map((l) => (
-                      <li key={l} className={scores[g.key] === l ? 'on' : ''}>
-                        <b>{l}</b> {g.levels[l]}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-            </fieldset>
-          ))}
-          {!rated && <p className="muted support">{t('rv.pick')}</p>}
-          <button className="primary big" disabled={!rated} onClick={() => setStep(2)}>
-            {t('common.next')}
-          </button>
+            </div>
+            {hint === g.key && (
+              <div className="hint-body">
+                <ul>
+                  {g.lookFor.map((l) => (
+                    <li key={l.title}>
+                      <strong>{l.title}.</strong> {l.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="levels" role="radiogroup" aria-label={g.name}>
+              {LEVELS.map((l) => (
+                <label key={`${g.key}-${l}`} className="level">
+                  <input
+                    type="radio"
+                    name={g.key}
+                    value={l}
+                    checked={scores[g.key] === l}
+                    onChange={() => setScores({ ...scores, [g.key]: l })}
+                  />
+                  <span className="lv">
+                    <b>{l}</b>
+                    <span>
+                      <strong>{levelLabel(lang, l)}</strong>
+                      <span>{g.levels[l]}</span>
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {!scores[g.key] && <p className="muted support">{t('rv.pick')}</p>}
+          <div className="step-actions">
+            {at > 0 && (
+              <button type="button" className="secondary big" onClick={() => go({ at: at - 1 })}>
+                {t('common.back')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="primary big grow"
+              disabled={!scores[g.key] || (lastCriterion && !rated)}
+              onClick={() => (lastCriterion ? go({ step: 2 }) : go({ at: at + 1 }))}
+            >
+              {t('common.next')}
+            </button>
+          </div>
         </>
       )}
 
@@ -213,11 +242,15 @@ export function ReviewForm({ kind }: { kind: 'self' | 'peer' }) {
               {error}
             </p>
           )}
-          <div className="row gap">
-            <button className="secondary big" onClick={() => setStep(1)}>
+          <div className="step-actions">
+            <button className="secondary big" onClick={() => go({ step: 1 })}>
               {t('common.back')}
             </button>
-            <button className="primary big" disabled={busy || !written} onClick={() => void send()}>
+            <button
+              className="primary big grow"
+              disabled={busy || !written}
+              onClick={() => void send()}
+            >
               {t('common.send')}
             </button>
           </div>

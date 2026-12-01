@@ -6,6 +6,7 @@ import type { Language, TKey } from '@progressflow/shared';
 import { useAuth } from '../auth';
 import { LanguageSwitch, useLang } from '../i18n';
 import { BrandMark } from '../components/Level';
+import { SignInArt } from '../components/SignInArt';
 
 const MOBILE_RE = /^[6-9]\d{9}$/;
 
@@ -51,15 +52,14 @@ export function Login() {
   }
 
   return (
-    <main className="auth">
+    <main className="auth-split">
+      <SignInArt />
       <form className="auth-card" onSubmit={(e) => void submit(e)} noValidate>
-        <div className="row between">
-          <span className="brand-row">
-            <BrandMark />
-            <strong>ProgressFlow</strong>
-          </span>
-          <LanguageSwitch />
-        </div>
+        <span className="brand-row auth-brand-small">
+          <BrandMark />
+          <strong>ProgressFlow</strong>
+        </span>
+        <LanguageSwitch buttons />
         <div>
           <h1>{mode === 'login' ? t('login.tab.signIn') : t('login.tab.create')}</h1>
           <p className="muted">{t('login.tagline')}</p>

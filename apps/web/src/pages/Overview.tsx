@@ -1,13 +1,17 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import type { Overview as OverviewData } from '@progressflow/shared';
 import { fmt } from '../data';
+import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { SubmissionCard } from '../components/bits';
-import { LevelMark, levelName } from '../components/Level';
+import { ClassList } from '../components/ClassList';
+import { ViewToggle, useView } from '../components/ViewToggle';
 
 export function Overview() {
   const o = useOutletContext<OverviewData | null>();
-  const { t, lang } = useLang();
+  const { user } = useAuth();
+  const { t } = useLang();
+  const [view, setView] = useView('classes');
   if (!o) return null;
 
   if (o.counts.classes === 0) {
@@ -32,37 +36,44 @@ export function Overview() {
 
   return (
     <>
-      <section className="hero">
-        <h1>{t('ov.title')}</h1>
-        <p className="muted">
-          {t('ds.summary', {
-            classes: o.counts.classes,
-            students: o.counts.students,
-            pieces: o.counts.submissions,
-          })}
-          {o.average !== null && ` · ${t('ov.avgLevel')}: ${fmt(o.average)} ${t('common.of4')}`}
-        </p>
+      <h1>{user?.name ? t('m.v2.hello', { name: user.name }) : t('ov.title')}</h1>
+      <p className="muted">
+        {user?.school ? `${user.school} · ` : ''}
+        {t('ds.summary', {
+          classes: o.counts.classes,
+          students: o.counts.students,
+          pieces: o.counts.submissions,
+        })}
+        {o.average !== null && ` · ${t('ov.avgLevel')}: ${fmt(o.average)} ${t('common.of4')}`}
+      </p>
 
-        <h2>{t('ds.needsYou')}</h2>
+      <section aria-labelledby="needs">
+        <h2 id="needs">{t('ds.needsYou')}</h2>
         {toMark.length === 0 && reviews.length === 0 ? (
           <p className="panel">{t('ds.nothingWaiting')}</p>
         ) : (
-          <ul className="panel queue">
-            {reviews.map((r) => (
+          <ul className="queue">
+            {reviews.map((r, i) => (
               <li key={r.submissionId}>
+                <span className="dot" aria-hidden="true" />
                 <div>
                   <strong>
                     {t('ds.reviewItem', { name: r.studentName, label: r.classLabel })}
                   </strong>
                   <span className="muted support">{t('ds.reviewHint')}</span>
                 </div>
-                <Link className="button primary" to={`/submissions/${r.submissionId}`}>
+                {/* One filled button on the page: the first thing only the website can do. */}
+                <Link
+                  className={`button ${i === 0 ? 'primary' : 'secondary'}`}
+                  to={`/submissions/${r.submissionId}`}
+                >
                   {t('ds.review')}
                 </Link>
               </li>
             ))}
             {toMark.map((c) => (
               <li key={c.id}>
+                <span className="dot quiet" aria-hidden="true" />
                 <div>
                   <strong>{t('ds.toMark', { label: c.label, n: c.waiting })}</strong>
                   <span className="muted support">{t('ds.toMarkHint')}</span>
@@ -76,52 +87,11 @@ export function Overview() {
         )}
       </section>
 
-      <h2>{t('ov.classes')}</h2>
-      <div className="panel table-wrap" tabIndex={0} role="region" aria-label={t('ov.classes')}>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('ds.colClass')}</th>
-              <th scope="col">{t('ds.colWork')}</th>
-              <th scope="col" className="num">
-                {t('ds.colStudents')}
-              </th>
-              <th scope="col" className="num">
-                {t('ds.colPieces')}
-              </th>
-              <th scope="col" className="num">
-                {t('ds.colToMark')}
-              </th>
-              <th scope="col">{t('ds.colLevel')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {o.classes.map((c) => (
-              <tr key={c.id}>
-                <th scope="row">
-                  <Link to={`/classes/${c.id}`}>{c.label}</Link>
-                </th>
-                <td className="wrap">{c.assignment}</td>
-                <td className="num">{c.studentCount}</td>
-                <td className="num">{c.submissionCount}</td>
-                <td className="num">
-                  {c.waiting > 0 ? <span className="badge warn">{c.waiting}</span> : 0}
-                </td>
-                <td>
-                  {c.average === null ? (
-                    <span className="muted">{t('ds.noMarks')}</span>
-                  ) : (
-                    <span className="level-line">
-                      <LevelMark value={c.average} />
-                      {fmt(c.average)} {levelName(lang, c.average)}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="section-head">
+        <h2>{t('m.home.classes')}</h2>
+        <ViewToggle value={view} onChange={setView} />
       </div>
+      <ClassList classes={o.classes} recent={o.recent} view={view} />
 
       {o.recent.length > 0 && (
         <>

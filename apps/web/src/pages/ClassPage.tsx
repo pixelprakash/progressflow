@@ -4,17 +4,25 @@ import { api } from '../api';
 import { fmt, useApi } from '../data';
 import { useLang } from '../i18n';
 import { CriterionLevels, Facts, Loading, SubmissionCard } from '../components/bits';
+import { levelName, nearestLevel } from '../components/Level';
 import { Growth, Sparkline } from '../components/Growth';
 import { useTeacher } from '../teacher';
 
 export function ClassPage() {
   const { id } = useParams();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { guides } = useTeacher();
   const { data, error, loading, reload } = useApi<ClassDetail>(`/v1/classes/${id}`);
   if (!data) return <Loading error={error} loading={loading} />;
   const { summary: c } = data;
   const portalUrl = `${location.origin}/student`;
+
+  /** A student's most recent level for one criterion. */
+  const latestOf = (history: ClassDetail['trend'], key: string) =>
+    [...history].reverse().find((h) => h.scores[key] !== undefined)?.scores[key];
+  /** The newest photograph of each student's work; the server sends newest first. */
+  const coverOf = (studentId: string) =>
+    data.submissions.find((x) => x.studentId === studentId && x.coverPageId)?.coverPageId;
 
   async function newCode(studentId: string, name: string) {
     if (!window.confirm(t('cls.newCodeConfirm', { name }))) return;
@@ -25,7 +33,7 @@ export function ClassPage() {
   return (
     <>
       <p className="crumbs">
-        <Link to="/">{t('cls.crumb')}</Link> / {t('common.class', { label: c.label })}
+        <Link to="/classes">← {t('nav.classes')}</Link>
       </p>
       <h1>{t('common.class', { label: c.label })}</h1>
       <p className="muted">{c.assignment}</p>
@@ -55,15 +63,24 @@ export function ClassPage() {
       </div>
 
       <h2>{t('cls.students')}</h2>
-      <div className="panel table-wrap" tabIndex={0} role="region" aria-label={t('cls.students')}>
-        <table>
+      <p className="support key">
+        <span className="weak">● {t('w2.practiceKey')}</span>
+      </p>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label={t('cls.students')}>
+        <table className="roster">
           <thead>
             <tr>
-              <th>{t('cls.colRoll')}</th>
-              <th>{t('cls.colName')}</th>
-              <th>{t('cls.colSubs')}</th>
-              <th>{t('cls.colRange')}</th>
-              <th>{t('cls.colTrend')}</th>
+              <th scope="col">{t('cls.colRoll')}</th>
+              <th scope="col">{t('cls.colName')}</th>
+              {guides.map((g) => (
+                <th scope="col" key={g.key}>
+                  {g.name}
+                </th>
+              ))}
+              <th scope="col" className="num">
+                {t('cls.colSubs')}
+              </th>
+              <th scope="col">{t('cls.colRange')}</th>
             </tr>
           </thead>
           <tbody>
@@ -72,23 +89,55 @@ export function ClassPage() {
                 s.firstAverage !== null && s.latestAverage !== null
                   ? s.latestAverage - s.firstAverage
                   : null;
+              const cover = coverOf(s.id);
               return (
                 <tr key={s.id}>
                   <td>{s.rollNo}</td>
+                  <th scope="row">
+                    {/* Their newest painting, whole, beside the name. */}
+                    <Link to={`/students/${s.id}`} className="rowlink with-art">
+                      {cover ? (
+                        <img
+                          className="mini-art"
+                          src={`/v1/media/page/${cover}`}
+                          alt=""
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className="mini-art" aria-hidden="true" />
+                      )}
+                      {s.name}
+                    </Link>
+                  </th>
+                  {guides.map((g) => {
+                    const v = latestOf(s.history, g.key);
+                    if (v === undefined)
+                      return (
+                        <td key={g.key} className="muted">
+                          —
+                        </td>
+                      );
+                    const weak = nearestLevel(v) <= 2;
+                    return (
+                      <td key={g.key} className={weak ? 'weak' : undefined}>
+                        {weak && <span aria-hidden="true">● </span>}
+                        {levelName(lang, v)}
+                      </td>
+                    );
+                  })}
+                  <td className="num">{s.submissionCount}</td>
                   <td>
-                    <Link to={`/students/${s.id}`}>{s.name}</Link>
-                  </td>
-                  <td>{s.submissionCount}</td>
-                  <td>
-                    {fmt(s.firstAverage)} → {fmt(s.latestAverage)}{' '}
-                    {delta !== null && s.submissionCount > 1 && (
-                      <span className={delta > 0 ? 'up' : delta < 0 ? 'down' : 'muted'}>
-                        {delta > 0 ? '▲' : delta < 0 ? '▼' : '●'} {Math.abs(delta).toFixed(1)}
+                    <span className="range">
+                      <span>
+                        {fmt(s.firstAverage)} → {fmt(s.latestAverage)}{' '}
+                        {delta !== null && s.submissionCount > 1 && (
+                          <span className={delta > 0 ? 'up' : delta < 0 ? 'down' : 'muted'}>
+                            {delta > 0 ? '▲' : delta < 0 ? '▼' : '●'} {Math.abs(delta).toFixed(1)}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </td>
-                  <td>
-                    <Sparkline values={s.history.map((h) => h.average)} />
+                      <Sparkline values={s.history.map((h) => h.average)} />
+                    </span>
                   </td>
                 </tr>
               );
